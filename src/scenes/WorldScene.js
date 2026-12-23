@@ -23,7 +23,7 @@ export class WorldScene extends Phaser.Scene {
 
   create() {
     const zoom = this.scale.width / WORLD_W;
-    this.cameras.main.setZoom(zoom).centerOn(WORLD_W / 2, WORLD_H / 2).setBackgroundColor('#0a0c11');
+    this.cameras.main.setZoom(zoom).centerOn(WORLD_W / 2, WORLD_H / 2).setBackgroundColor('#dfe3ea');
     bakeShared(this);
     this.physics.world.setBounds(BOUNDS.x, BOUNDS.y, BOUNDS.r - BOUNDS.x, BOUNDS.b - BOUNDS.y);
 

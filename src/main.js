@@ -1,6 +1,7 @@
 // Zero Downtime v2 — entry point. Phaser draws the world; DOM overlays hold the UI.
 import Phaser from 'phaser';
 import './styles.css';
+import './liquid.css';
 import { WorldScene, WORLD_W, WORLD_H } from './scenes/WorldScene.js';
 import { initInput } from './systems/input.js';
 import { initTermTooltips } from './systems/terms.js';
@@ -50,7 +51,7 @@ async function boot() {
     parent: 'phaser-root',
     width: WORLD_W * RES,
     height: WORLD_H * RES,
-    backgroundColor: '#0a0c11',
+    backgroundColor: '#dfe3ea',
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / RES },
     physics: { default: 'arcade', arcade: { debug: false } },
     input: { keyboard: false },
