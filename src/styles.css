@@ -1,0 +1,402 @@
+/* Zero Downtime — UI styles (ported from v1; overlays are DOM, the world is Phaser). */
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;background:linear-gradient(135deg,#020810 0%,#050d18 40%,#030a12 70%,#060410 100%);overflow:hidden;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+#wrapper{
+  position:fixed;
+  top:0; left:0; right:0; bottom:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:radial-gradient(ellipse at 30% 20%,#0a1f2e 0%,#050d18 45%,#04060f 100%);
+  overflow:hidden;
+}
+#game-scale{
+  position:relative;
+  width:800px;
+  height:520px;
+  transform-origin:center center;
+  flex-shrink:0;
+}
+#gc{
+  position:relative;
+  width:800px;
+  height:520px;
+  background:#07101a;
+  overflow:hidden;
+  font-family:'Share Tech Mono',monospace;
+  cursor:default;
+}
+#gc canvas{display:block;width:800px;height:520px;image-rendering:pixelated;image-rendering:crisp-edges;-webkit-font-smoothing:none;font-smooth:never;-webkit-user-select:none;user-select:none;}
+.ui-overlay{position:absolute;inset:0;pointer-events:none;}
+#hud{position:absolute;top:10px;left:12px;font-family:'Press Start 2P',monospace;font-size:8px;color:#fff;text-shadow:0 0 6px #00e5a0;}
+#hud .title{font-size:7px;color:#00e5a080;margin-bottom:4px;letter-spacing:1px;}
+#hud .chapter{font-size:9px;color:#00e5a0;}
+#controls-hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-family:'Press Start 2P',monospace;font-size:6px;color:#ffffff40;white-space:nowrap;letter-spacing:1px;}
+#interact-prompt{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);background:#000000cc;border:1px solid #00e5a0;padding:6px 14px;font-family:'Press Start 2P',monospace;font-size:7px;color:#00e5a0;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;}
+#terminal-overlay{position:absolute;inset:0;background:#00000099;display:none;align-items:center;justify-content:center;pointer-events:all;z-index:20;}
+#terminal-box{background:linear-gradient(160deg,#080e14 0%,#050a0e 100%);border:1px solid #00e5a040;border-top:2px solid #00e5a0;width:520px;max-width:95%;padding:0;}
+.term-titlebar{background:#00e5a012;border-bottom:1px solid #00e5a030;padding:7px 14px;display:flex;align-items:center;gap:8px;font-family:'Press Start 2P',monospace;font-size:7px;color:#00e5a0;}
+.term-dot{width:8px;height:8px;border-radius:50%;}
+.term-body{padding:14px;font-family:'Share Tech Mono',monospace;font-size:13px;color:#d8ffe8;min-height:100px;max-height:160px;overflow-y:auto;}
+.term-line{margin-bottom:3px;line-height:1.5;}
+.term-p{color:#00e5a0;}
+.term-e{color:#ff4d6d;}
+.term-m{color:#aaa;}
+.term-w{color:#ffb347;}
+.term-q{color:#ffb347;margin-top:10px;font-size:11px;}
+.choices-wrap{padding:0 14px 10px;display:flex;flex-direction:column;gap:5px;}
+.tchoice{background:#0d1a12;border:1px solid #00e5a030;padding:7px 12px;font-family:'Share Tech Mono',monospace;font-size:11px;color:#8ec8a0;cursor:pointer;transition:all .12s;text-align:left;border-radius:2px;}
+.tchoice:hover{background:#0f2a1a;border-color:#00e5a0;color:#00ffa0;}
+.tchoice.correct{background:#002a14;border-color:#00e5a0;color:#00e5a0;}
+.tchoice.wrong{background:#2a0008;border-color:#ff4d6d;color:#ff4d6d;}
+.tchoice.eliminated-by-item{background:#1a1408;border-color:#ffb34740;color:#ffb34760;cursor:not-allowed;opacity:0.55;}
+.term-feedback{padding:0 14px 10px;font-family:'Share Tech Mono',monospace;font-size:11px;line-height:1.6;display:none;max-height:80px;overflow-y:auto;}
+.fb-ok{color:#00e5a0;}
+.fb-bad{color:#ff4d6d;}
+.close-btn{margin:0 14px 14px;background:transparent;border:1px solid #00e5a040;color:#00e5a060;font-family:'Press Start 2P',monospace;font-size:7px;padding:7px;cursor:pointer;width:calc(100% - 28px);}
+.close-btn:hover{border-color:#00e5a0;color:#00e5a0;}
+#xp-toast{position:absolute;top:50px;right:14px;font-family:'Press Start 2P',monospace;font-size:8px;color:#00e5a0;background:#000c;border:1px solid #00e5a040;padding:5px 10px;opacity:0;transition:opacity .3s;pointer-events:none;}
+/* LEVEL CLEAR SCREEN */
+#levelclear{position:absolute;inset:0;background:#000000ee;display:none;align-items:center;justify-content:center;z-index:30;pointer-events:all;flex-direction:column;gap:12px;}
+#levelclear h2{font-family:'Press Start 2P',monospace;font-size:16px;color:#00e5a0;text-shadow:0 0 20px #00e5a0;animation:pulse 1s infinite;}
+#levelclear p{font-family:'Share Tech Mono',monospace;font-size:14px;color:#aaa;}
+#levelclear .next-btn{font-family:'Press Start 2P',monospace;font-size:10px;background:transparent;border:2px solid #00e5a0;color:#00e5a0;padding:12px 24px;cursor:pointer;margin-top:8px;}
+#levelclear .next-btn:hover{background:#00e5a020;}
+/* START SCREEN */
+#startscreen{position:absolute;inset:0;background:linear-gradient(160deg,#080e18 0%,#06091200 60%),radial-gradient(ellipse at 80% 10%,#0a1f1a20 0%,transparent 60%),#060c14;display:flex;align-items:center;justify-content:center;z-index:40;pointer-events:all;flex-direction:column;gap:16px;}
+#startscreen h1{font-family:'Press Start 2P',monospace;font-size:18px;color:#00e5a0;text-shadow:0 0 30px #00e5a0,0 0 60px #00e5a080,0 0 120px #00e5a030;text-align:center;line-height:1.8;}
+#startscreen .sub{font-family:'Share Tech Mono',monospace;font-size:13px;color:#aaa;text-align:center;}
+#startscreen .start-btn{font-family:'Press Start 2P',monospace;font-size:10px;background:transparent;border:2px solid #00e5a0;color:#00e5a0;padding:14px 28px;cursor:pointer;margin-top:12px;animation:blink 1.2s step-end infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+@keyframes pulse{0%,100%{text-shadow:0 0 20px #00e5a0}50%{text-shadow:0 0 40px #00e5a0,0 0 80px #00e5a060}}
+/* TOUCH CONTROLS */
+#touch-controls{position:fixed;bottom:0;left:0;right:0;display:none;pointer-events:none;z-index:100;}
+#dpad{position:absolute;bottom:14px;left:20px;width:120px;height:120px;pointer-events:all;}
+.dpad-btn{position:absolute;width:36px;height:36px;background:#ffffff10;border:1px solid #ffffff20;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;color:#fff8;touch-action:none;cursor:pointer;user-select:none;}
+.dpad-btn:active{background:#00e5a030;border-color:#00e5a0;}
+#dpad-up{top:0;left:42px;}
+#dpad-down{bottom:0;left:42px;}
+#dpad-left{left:0;top:42px;}
+#dpad-right{right:0;top:42px;}
+#touch-interact{position:absolute;bottom:30px;right:24px;width:64px;height:64px;background:#00e5a020;border:2px solid #00e5a0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-size:7px;color:#00e5a0;pointer-events:all;touch-action:none;cursor:pointer;user-select:none;}
+#touch-interact:active{background:#00e5a050;}
+/* FULLSCREEN BTN */
+#fullscreen-btn{position:absolute;bottom:12px;right:12px;width:26px;height:26px;background:#00000080;border:1px solid #ffffff25;border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:all;z-index:5;}
+#fullscreen-btn svg{width:14px;height:14px;fill:#fff6;}
+#fullscreen-btn:hover svg{fill:#00e5a0;}
+/* HUD OVERLAY — outside game-scale, renders at native resolution */
+#hud-overlay { font-smooth: always; -webkit-font-smoothing: antialiased; }
+#hud-panel { box-shadow: 0 0 12px #00e5a020; }
+
+/* WIN SCREEN */
+#winscreen{position:absolute;inset:0;background:linear-gradient(160deg,#080e18 0%,#06091200 60%),radial-gradient(ellipse at 80% 10%,#0a1f1a20 0%,transparent 60%),#060c14;display:none;align-items:center;justify-content:center;z-index:50;pointer-events:all;flex-direction:column;gap:14px;}
+#winscreen h1{font-family:'Press Start 2P',monospace;font-size:14px;color:#00e5a0;text-shadow:0 0 30px #00e5a0;text-align:center;line-height:2;}
+#winscreen p{font-family:'Share Tech Mono',monospace;font-size:13px;color:#aaa;text-align:center;}
+#winscreen .restart-btn{font-family:'Press Start 2P',monospace;font-size:9px;background:transparent;border:2px solid #ffb347;color:#ffb347;padding:12px 24px;cursor:pointer;margin-top:8px;}
+
+/* DIFFICULTY SELECT */
+#diff-screen{position:absolute;inset:0;background:linear-gradient(160deg,#080e18 0%,#06091200 60%),radial-gradient(ellipse at 80% 10%,#0a1f1a20 0%,transparent 60%),#060c14;display:none;align-items:center;justify-content:center;z-index:45;pointer-events:all;flex-direction:column;gap:8px;padding:16px 0;}
+#diff-screen h2{font-family:'Press Start 2P',monospace;font-size:11px;color:#00e5a0;text-align:center;line-height:1.6;margin-bottom:2px;}
+#diff-screen .diff-sub{font-family:'Share Tech Mono',monospace;font-size:10px;color:#aaa;text-align:center;margin-bottom:4px;}
+.diff-btn{font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:2px solid;padding:8px 18px;cursor:pointer;width:320px;text-align:left;transition:all .15s;letter-spacing:0.5px;}
+.diff-btn:hover{filter:brightness(1.3);}
+.diff-btn .diff-label{font-size:8px;display:block;margin-bottom:3px;}
+.diff-btn .diff-desc{font-family:'Share Tech Mono',monospace;font-size:9px;opacity:0.7;display:block;font-weight:normal;}
+#diff-easy  {border-color:#00e5a0;color:#00e5a0;}
+#diff-medium{border-color:#ffb347;color:#ffb347;}
+#diff-hard  {border-color:#ff4d6d;color:#ff4d6d;}
+#diff-expert{border-color:#c084fc;color:#c084fc;}
+#diff-insane{border-color:#f97316;color:#f97316;}
+/* Difficulty badge in HUD */
+#hud-diff-badge{font-family:'Press Start 2P',monospace;font-size:6px;padding:2px 5px;border-radius:2px;display:inline-block;margin-left:6px;vertical-align:middle;}
+/* Timer bar */
+#timer-bar-wrap{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);width:300px;height:6px;background:#ffffff10;border-radius:3px;display:none;}
+#timer-bar{height:6px;background:#00e5a0;width:100%;border-radius:3px;transition:background .3s;}
+/* Wrong answer shake */
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.shake{animation:shake .35s ease;}
+
+/* ITEM SHOP */
+#shop-screen{position:absolute;inset:0;background:#000000f0;display:none;align-items:flex-start;justify-content:center;z-index:35;pointer-events:all;padding-top:20px;overflow-y:auto;}
+#shop-inner{width:680px;max-width:96%;padding-bottom:24px;}
+#shop-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid #ffffff15;}
+#shop-title{font-family:'Press Start 2P',monospace;font-size:13px;color:#00e5a0;}
+#shop-xp-display{font-family:'Share Tech Mono',monospace;font-size:14px;color:#ffb347;}
+#shop-subtitle{font-family:'Share Tech Mono',monospace;font-size:11px;color:#aaa;margin-bottom:16px;}
+.shop-section-title{font-family:'Press Start 2P',monospace;font-size:7px;color:#ffffff40;letter-spacing:2px;margin:16px 0 10px;}
+.shop-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:8px;}
+.shop-item{background:#0d1520;border:1px solid #ffffff15;padding:12px;cursor:pointer;transition:all .15s;position:relative;}
+.shop-item:hover:not(.owned):not(.cant-afford){background:#0f2030;border-color:#00e5a060;}
+.shop-item.owned{border-color:#00e5a040;opacity:0.6;cursor:default;}
+.shop-item.cant-afford{opacity:0.4;cursor:not-allowed;}
+.shop-item.active-effect{border-color:#00e5a0;box-shadow:0 0 10px #00e5a030;}
+.item-icon{font-size:22px;margin-bottom:6px;}
+.item-name{font-family:'Press Start 2P',monospace;font-size:7px;color:#fff;margin-bottom:4px;line-height:1.6;}
+.item-desc{font-family:'Share Tech Mono',monospace;font-size:10px;color:#aaa;line-height:1.5;margin-bottom:8px;}
+.item-cost{font-family:'Share Tech Mono',monospace;font-size:11px;color:#ffb347;font-weight:bold;}
+.item-cost.free{color:#00e5a0;}
+.item-owned-badge{position:absolute;top:6px;right:6px;font-family:'Press Start 2P',monospace;font-size:6px;color:#00e5a0;background:#00e5a015;border:1px solid #00e5a040;padding:2px 4px;}
+.item-active-badge{position:absolute;top:6px;right:6px;font-family:'Press Start 2P',monospace;font-size:6px;color:#ffb347;background:#ffb34715;border:1px solid #ffb34740;padding:2px 4px;}
+#shop-continue-btn{font-family:'Press Start 2P',monospace;font-size:10px;background:transparent;border:2px solid #00e5a0;color:#00e5a0;padding:12px 28px;cursor:pointer;width:100%;margin-top:8px;}
+#shop-continue-btn:hover{background:#00e5a015;}
+/* active item indicators on HUD */
+#hud-items{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;}
+.hud-item-chip{font-family:'Share Tech Mono',monospace;font-size:9px;padding:1px 5px;border-radius:2px;border:1px solid;white-space:nowrap;}
+
+/* ── PROFILE / SAVE SYSTEM ─────────────────────────────────────────── */
+#profile-screen{position:absolute;inset:0;background:linear-gradient(160deg,#080e18 0%,#06091200 60%),radial-gradient(ellipse at 80% 10%,#0a1f1a20 0%,transparent 60%),#060c14;display:none;align-items:center;justify-content:center;z-index:48;pointer-events:all;flex-direction:column;gap:0;}
+#profile-inner{width:560px;max-width:96%;display:flex;flex-direction:column;gap:0;}
+#profile-header{font-family:'Press Start 2P',monospace;font-size:13px;color:#00e5a0;text-align:center;margin-bottom:18px;}
+.save-slot{background:#0a0e16;border:1px solid #ffffff12;padding:14px 16px;margin-bottom:8px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:14px;position:relative;}
+.save-slot:hover{border-color:#00e5a050;background:#0d1420;}
+.save-slot.active{border-color:#00e5a0;background:#0a1a10;}
+.save-slot.empty{border-style:dashed;opacity:0.5;}
+.save-slot.empty:hover{opacity:0.8;}
+.slot-icon{font-size:26px;width:36px;text-align:center;flex-shrink:0;}
+.slot-info{flex:1;min-width:0;}
+.slot-name{font-family:'Press Start 2P',monospace;font-size:8px;color:#fff;margin-bottom:5px;}
+.slot-detail{font-family:'Share Tech Mono',monospace;font-size:10px;color:#aaa;line-height:1.6;}
+.slot-badge{font-family:'Press Start 2P',monospace;font-size:6px;padding:2px 6px;border-radius:2px;margin-left:6px;}
+.slot-actions{display:flex;flex-direction:column;gap:5px;flex-shrink:0;}
+.slot-btn{font-family:'Press Start 2P',monospace;font-size:6px;background:transparent;padding:8px 10px;cursor:pointer;white-space:nowrap;border:1px solid;min-height:36px;}
+.slot-btn.load {border-color:#00e5a0;color:#00e5a0;}
+.slot-btn.load:hover{background:#00e5a015;}
+.slot-btn.del  {border-color:#ff4d6d40;color:#ff4d6d60;}
+.slot-btn.del:hover{border-color:#ff4d6d;color:#ff4d6d;}
+#profile-new-btn{font-family:'Press Start 2P',monospace;font-size:8px;background:transparent;border:2px solid #00e5a0;color:#00e5a0;padding:11px;cursor:pointer;width:100%;margin-top:4px;}
+#profile-new-btn:hover{background:#00e5a010;}
+#profile-back-btn{font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:1px solid #ffffff20;color:#ffffff40;padding:8px;cursor:pointer;width:100%;margin-top:8px;}
+#profile-back-btn:hover{color:#fff;border-color:#fff;}
+/* Name input modal */
+#name-modal{position:absolute;inset:0;background:#000000cc;display:none;align-items:center;justify-content:center;z-index:60;pointer-events:all;flex-direction:column;gap:14px;}
+#name-modal h3{font-family:'Press Start 2P',monospace;font-size:11px;color:#00e5a0;}
+#name-modal input{font-family:'Share Tech Mono',monospace;font-size:14px;background:#0d1520;border:2px solid #00e5a0;color:#fff;padding:10px 14px;width:260px;text-align:center;outline:none;}
+#name-modal-btns{display:flex;gap:10px;}
+.modal-btn{font-family:'Press Start 2P',monospace;font-size:8px;background:transparent;border:2px solid;padding:10px 18px;cursor:pointer;}
+.modal-btn.ok {border-color:#00e5a0;color:#00e5a0;}
+.modal-btn.cancel{border-color:#ffffff30;color:#ffffff50;}
+/* Save indicator */
+#save-indicator{position:absolute;top:8px;right:14px;font-family:'Share Tech Mono',monospace;font-size:9px;color:#00e5a060;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;}
+
+#exit-btn{position:absolute;top:8px;left:50%;transform:translateX(-50%);font-family:'Press Start 2P',monospace;font-size:6px;background:#00000080;border:1px solid #ffffff15;color:#ffffff30;padding:4px 9px;cursor:pointer;pointer-events:all;border-radius:2px;white-space:nowrap;transition:all .15s;}
+#exit-btn:hover{border-color:#ff4d6d80;color:#ff4d6d;}
+#confirm-exit{position:absolute;inset:0;background:#000000dd;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:55;pointer-events:all;}
+#confirm-exit p{font-family:'Press Start 2P',monospace;font-size:10px;color:#fff;text-align:center;line-height:1.8;}
+#confirm-exit .ce-sub{font-family:'Share Tech Mono',monospace;font-size:11px;color:#aaa;}
+.ce-btn{font-family:'Press Start 2P',monospace;font-size:8px;background:transparent;border:2px solid;padding:10px 0;cursor:pointer;width:130px;text-align:center;}
+#ce-yes{border-color:#ff4d6d;color:#ff4d6d;}
+#ce-yes:hover{background:#ff4d6d25;}
+#ce-no{border-color:#00e5a0;color:#00e5a0;}
+#ce-no:hover{background:#00e5a025;}
+
+/* ── TERMINAL BRIEFING ─────────────────────────────────────────── */
+#brief-overlay{position:absolute;inset:0;background:#00000099;display:none;align-items:center;justify-content:center;z-index:22;pointer-events:all;}
+#brief-box{background:linear-gradient(160deg,#080e14 0%,#050a0e 100%);border:1px solid #00e5a040;border-top:2px solid #00e5a0;width:540px;max-width:95%;padding:0;}
+.brief-titlebar{background:#00e5a012;border-bottom:1px solid #00e5a030;padding:7px 14px;font-family:'Press Start 2P',monospace;font-size:7px;color:#00e5a0;display:flex;align-items:center;gap:8px;}
+.brief-icon{font-size:18px;}
+#brief-body{padding:14px 16px;font-family:'Share Tech Mono',monospace;font-size:13px;color:#d8ffe8;line-height:1.9;max-height:220px;overflow-y:auto;}
+#brief-body .brief-concept{font-family:'Press Start 2P',monospace;font-size:8px;color:#ffb347;margin-bottom:10px;}
+#brief-body .brief-text{color:#b8e8d0;line-height:1.8;}
+#brief-body .brief-tip{color:#00e5a080;font-size:11px;margin-top:8px;border-left:2px solid #00e5a030;padding-left:8px;}
+.brief-actions{padding:10px 14px 14px;display:flex;gap:8px;}
+.brief-btn{font-family:'Press Start 2P',monospace;font-size:8px;background:transparent;border:2px solid;padding:11px 16px;cursor:pointer;flex:1;min-height:44px;}
+.brief-btn.answer{border-color:#00e5a0;color:#00e5a0;}
+.brief-btn.answer:hover{background:#00e5a015;}
+
+/* ── SKIN SELECT SCREEN ──────────────────────────────────────────── */
+#skin-screen{position:absolute;inset:0;background:#0a0c14;display:none;align-items:center;justify-content:center;z-index:49;pointer-events:all;flex-direction:column;gap:14px;}
+#skin-screen h2{font-family:'Press Start 2P',monospace;font-size:12px;color:#00e5a0;text-align:center;}
+#skin-screen .skin-sub{font-family:'Share Tech Mono',monospace;font-size:11px;color:#aaa;text-align:center;}
+#skin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:520px;max-width:95%;}
+.skin-card{background:#0d1520;border:2px solid #ffffff15;padding:12px 8px 10px;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;}
+.skin-card:hover{border-color:#00e5a060;background:#0f1e2e;}
+.skin-card.selected{border-color:#00e5a0;background:#0a1a14;box-shadow:0 0 12px #00e5a030;}
+.skin-card canvas{display:block;image-rendering:pixelated;}
+.skin-card .skin-name{font-family:'Press Start 2P',monospace;font-size:6px;color:#fff;text-align:center;line-height:1.6;}
+.skin-card .skin-desc{font-family:'Share Tech Mono',monospace;font-size:9px;color:#aaa;text-align:center;}
+.skin-card .skin-check{position:absolute;top:5px;right:7px;color:#00e5a0;font-size:12px;display:none;}
+.skin-card.selected .skin-check{display:block;}
+#skin-confirm-btn{font-family:'Press Start 2P',monospace;font-size:9px;background:transparent;border:2px solid #00e5a0;color:#00e5a0;padding:11px 28px;cursor:pointer;width:300px;}
+#skin-confirm-btn:hover{background:#00e5a015;}
+#skin-back-btn{font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:1px solid #ffffff15;color:#ffffff30;padding:7px 20px;cursor:pointer;width:300px;}
+
+/* ── DEVOPS TERM TOOLTIPS ───────────────────────────────────────── */
+.dt{
+  color:#00e5a0;
+  cursor:help;
+  position:relative;
+  display:inline;
+  font-size:1.08em;
+  font-weight:600;
+  letter-spacing:0.01em;
+  transition:color .1s;
+}
+.dt:hover{ color:#00ffb0; text-shadow:0 0 8px #00e5a060; }
+.dt-tip{
+  display:none;
+  position:fixed;
+  z-index:999;
+  background:#06090f;
+  border:1px solid #00e5a050;
+  border-top:2px solid #00e5a0;
+  padding:12px 16px;
+  width:300px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:13px;
+  color:#d8ffe8;
+  line-height:1.75;
+  pointer-events:none;
+  box-shadow:0 6px 28px #000d;
+  animation:tipFadeIn .12s ease;
+}
+@keyframes tipFadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.dt-tip strong{
+  display:block;
+  font-family:'Press Start 2P',monospace;
+  font-size:8px;
+  color:#00e5a0;
+  margin-bottom:7px;
+  letter-spacing:0.5px;
+}
+
+/* ── MOBILE FRIENDLY ─────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  /* Overlays: larger text, more padding */
+  .term-body{ font-size:13px; max-height:130px; }
+  .tchoice{ font-size:12px; padding:10px 12px; }
+  #terminal-box{ width:98%; }
+  #brief-box{ width:98%; }
+  #brief-body{ font-size:12px; max-height:180px; }
+  .brief-btn{ font-size:9px; padding:12px; }
+  .close-btn{ padding:12px; font-size:8px; }
+
+  /* Shop: single column */
+  #shop-grid{ grid-template-columns:1fr 1fr !important; gap:8px !important; }
+  .shop-item{ padding:10px 8px; }
+  #shop-screen{ padding-top:10px !important; }
+
+  /* Profile slots: stack actions */
+  .save-slot{ flex-wrap:wrap; }
+  .slot-actions{ width:100%; display:flex; gap:6px; margin-top:6px; }
+  .slot-btn{ flex:1; text-align:center; }
+
+  /* Skin grid: 2 columns on mobile */
+  #skin-grid{ grid-template-columns:repeat(2,1fr) !important; width:100% !important; gap:8px !important; }
+
+  /* Profile/skin screens: full width */
+  #profile-inner{ width:98% !important; }
+}
+
+/* ── TOUCH CONTROLS — bigger, more usable ───────────────────────── */
+#touch-controls{ display:none; }
+#dpad{ width:150px; height:150px; position:absolute; bottom:12px; left:12px; }
+.dpad-btn{ width:48px; height:48px; font-size:20px; border-radius:10px; background:#ffffff15; border:2px solid #ffffff30; }
+.dpad-btn:active{ background:#00e5a040; border-color:#00e5a0; transform:scale(0.92); }
+#dpad-up   { top:0;     left:51px;  }
+#dpad-down { bottom:0;  left:51px;  }
+#dpad-left { left:0;    top:51px;   }
+#dpad-right{ right:0;   top:51px;   }
+/* Center dot */
+#dpad::after{
+  content:'';
+  position:absolute;
+  top:51px; left:51px;
+  width:48px; height:48px;
+  background:#ffffff08;
+  border-radius:8px;
+}
+#touch-interact{ position:absolute; width:76px; height:76px; font-size:8px; bottom:24px; right:16px; border-width:2px; background:#00e5a030; }
+#touch-interact:active{ background:#00e5a050; transform:scale(0.93); }
+
+/* ── BACKGROUND ATMOSPHERE ──────────────────────────────────────── */
+#wrapper::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,229,160,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,160,0.03) 1px,transparent 1px);
+  background-size:32px 32px;
+  pointer-events:none;
+  z-index:0;
+}
+#wrapper::after{
+  content:'';
+  position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 15% 85%,#00e5a008 0%,transparent 70%),
+    radial-gradient(ellipse 40% 60% at 85% 15%,#4da6ff06 0%,transparent 70%),
+    radial-gradient(ellipse 50% 30% at 50% 50%,#a78bfa04 0%,transparent 70%);
+  pointer-events:none;
+  z-index:0;
+  animation:bgPulse 8s ease-in-out infinite alternate;
+}
+@keyframes bgPulse{
+  0%{opacity:0.6;}
+  100%{opacity:1;}
+}
+#game-scale{z-index:1;position:relative;}
+
+/* Scanline effect over game */
+#gc::after{
+  content:'';
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events:none;
+  z-index:15;
+}
+
+/* ── DIFFICULTY TOOLTIP ───────────────────────────────────────────────── */
+#diff-tooltip{
+  display:none;
+  position:fixed;
+  z-index:9999;
+  background:#06080f;
+  border:1px solid var(--dtip-color, #00e5a0);
+  border-top:2px solid var(--dtip-color, #00e5a0);
+  padding:10px 14px;
+  width:220px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  color:#c8fce0;
+  line-height:1.7;
+  pointer-events:none;
+  box-shadow:0 4px 24px #000c;
+  animation:tipFadeIn .12s ease;
+}
+#diff-tooltip .dt-title{
+  font-family:'Press Start 2P',monospace;
+  font-size:7px;
+  margin-bottom:8px;
+  display:block;
+}
+#diff-tooltip .dt-row{
+  display:flex;
+  gap:8px;
+  align-items:baseline;
+  margin-bottom:2px;
+}
+#diff-tooltip .dt-icon{ font-size:11px; flex-shrink:0; }
+#diff-tooltip .dt-buff{ color:#00e5a0; }
+#diff-tooltip .dt-debuff{ color:#ff4d6d; }
+#diff-tooltip .dt-neutral{ color:#ffffff60; }
+
+/* ── v2 additions ───────────────────────────────────────────────── */
+#phaser-root{position:absolute;inset:0;}
+#phaser-root canvas{display:block;}
+.hidden{display:none !important;}
+.tchoice .kbd{opacity:.45;font-size:9px;margin-left:6px;}
+#freeze-btn{display:none;flex:0 0 auto;margin:0;background:transparent;border:1px solid #7dd3fc80;color:#7dd3fc;font-family:'Press Start 2P',monospace;font-size:6px;padding:7px 10px;cursor:pointer;white-space:nowrap;}
+#freeze-btn:hover{background:#7dd3fc15;}
+#timer-bar-wrap.frozen #timer-bar{background:#7dd3fc !important;}
+.shop-item.unavailable{opacity:.35;cursor:not-allowed;}
+.item-why{font-family:'Share Tech Mono',monospace;font-size:9px;color:#ff4d6d90;margin-top:4px;}
+#next-chapter-btn{font-family:'Press Start 2P',monospace;font-size:8px;background:transparent;border:2px solid #00e5a0;color:#00e5a0;padding:10px 20px;cursor:pointer;width:100%;margin-top:10px;}
+#next-chapter-btn:hover{background:#00e5a015;}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-size:9px;color:#00e5a080;z-index:100;background:#060c14;}
+#xp-toast{top:56px;right:auto;left:50%;transform:translateX(-50%);}

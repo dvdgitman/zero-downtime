@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zero Downtime">
+<meta name="application-name" content="Zero Downtime">
+<meta name="theme-color" content="#00e5a0">
+<meta name="msapplication-TileColor" content="#06080f">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>ZERO DOWNTIME — DevOps RPG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono:wght@400&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="dt-tip" class="dt-tip"></div>
+<div id="diff-tooltip"></div>
+<div id="wrapper">
+<div id="game-scale">
+<div id="gc" tabindex="0">
+  <div id="phaser-root"></div>
+  <div id="loading">BOOTING…</div>
+
+  <!-- HUD -->
+  <div id="hud-overlay" class="hidden" style="position:absolute;inset:0;pointer-events:none;z-index:15;">
+    <div id="hud-panel" style="position:absolute;top:8px;left:8px;background:#060810e8;border:1px solid #00e5a050;border-left:2px solid #00e5a0;padding:6px 12px 7px;min-width:220px;max-width:280px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+        <span id="hud-title" style="font-family:'Press Start 2P',monospace;font-size:6px;color:#00e5a080;white-space:nowrap;">// PLAYER</span>
+        <span id="hud-chapter" style="font-family:'Press Start 2P',monospace;font-size:6px;color:#ffffff30;white-space:nowrap;"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:nowrap;">
+        <span id="hud-diff-badge" style="font-family:'Press Start 2P',monospace;font-size:5px;padding:2px 6px;border:1px solid #00e5a040;color:#00e5a0;background:#00e5a010;white-space:nowrap;flex-shrink:0;pointer-events:all;cursor:help;">JUNIOR</span>
+        <span id="hud-xp" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:#00e5a0;white-space:nowrap;">XP: 0</span>
+        <span id="hud-streak" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:#ff9500;white-space:nowrap;"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div id="hud-bar-bg" style="height:3px;background:#ffffff15;border-radius:2px;flex:1;min-width:80px;">
+          <div id="hud-bar-fg" style="height:3px;background:#00e5a0;width:0%;border-radius:2px;transition:width .3s;"></div>
+        </div>
+        <div id="hud-items" style="display:flex;gap:2px;flex-wrap:nowrap;overflow:hidden;max-width:100px;align-items:center;"></div>
+      </div>
+    </div>
+    <button id="exit-btn" data-action="show-exit">⏹ MENU</button>
+    <div id="hud-dots" style="position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:4px 0;white-space:nowrap;"></div>
+    <div id="npc-dialogue" style="display:none;position:absolute;bottom:90px;left:50%;transform:translateX(-50%);background:#060810f0;border:1px solid #00e5a060;padding:10px 14px;max-width:340px;min-width:200px;pointer-events:none;z-index:25;">
+      <div id="npc-dialogue-name" style="font-family:'Press Start 2P',monospace;font-size:7px;color:#00e5a0;margin-bottom:5px;"></div>
+      <div id="npc-dialogue-text" style="font-family:'Share Tech Mono',monospace;font-size:11px;color:#c8fce0;line-height:1.5;white-space:pre-line;"></div>
+    </div>
+    <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+    <div id="term-tracker" style="position:absolute;top:44px;right:8px;background:#06080eec;border:1px solid #00e5a050;border-top:2px solid #00e5a0;padding:7px 10px 8px;min-width:110px;display:none;"></div>
+  </div>
+
+  <!-- Exit / settings -->
+  <div id="confirm-exit">
+    <p>RETURN TO<br>MAIN MENU?</p>
+    <div class="ce-sub">Progress is auto-saved.</div>
+    <div style="display:flex;gap:12px;margin-bottom:14px;">
+      <button class="ce-btn" id="ce-yes" data-action="exit-to-menu">YES, EXIT</button>
+      <button class="ce-btn" id="ce-no" data-action="hide-exit">KEEP PLAYING</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid #ffffff15;padding-top:12px;width:260px;">
+      <div style="display:flex;align-items:center;gap:10px;justify-content:space-between;">
+        <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:#aaa;">🎵 MUSIC</span>
+        <button id="menu-music-btn" data-action="toggle-music" style="font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:1px solid #00e5a060;color:#00e5a0;padding:4px 10px;cursor:pointer;">ON</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:#aaa;white-space:nowrap;">VOL</span>
+        <input id="menu-vol-slider" class="vol-slider" type="range" min="0" max="1" step="0.05" value="0.15" style="flex:1;accent-color:#00e5a0;cursor:pointer;height:3px;"/>
+        <span id="menu-vol-pct" class="vol-pct" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:#ffffff50;min-width:32px;">15%</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;justify-content:space-between;">
+        <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:#aaa;">🔊 SFX</span>
+        <button id="menu-sfx-btn" data-action="toggle-sfx" style="font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:1px solid #00e5a060;color:#00e5a0;padding:4px 10px;cursor:pointer;">ON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-game corner controls -->
+  <div class="ui-overlay">
+    <button id="sound-btn" class="hidden" title="Toggle SFX" data-action="toggle-sfx" style="position:absolute;bottom:44px;right:12px;width:26px;height:26px;background:#00000080;border:1px solid #ffffff25;border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:all;z-index:5;font-size:12px;">🔊</button>
+    <div id="music-panel" class="hidden" style="position:absolute;bottom:76px;right:12px;background:#00000090;border:1px solid #ffffff20;border-radius:3px;padding:4px 6px;display:flex;align-items:center;gap:6px;pointer-events:all;z-index:5;">
+      <button id="music-btn" title="Toggle Music" data-action="toggle-music" style="font-size:12px;background:transparent;border:none;cursor:pointer;padding:0;line-height:1;width:18px;text-align:center;">🎵</button>
+      <input id="music-vol-slider" class="vol-slider" type="range" min="0" max="1" step="0.05" value="0.15" style="width:60px;height:3px;accent-color:#00e5a0;cursor:pointer;vertical-align:middle;"/>
+      <span id="vol-label" class="vol-pct" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:#ffffff50;min-width:28px;">15%</span>
+    </div>
+    <button id="fullscreen-btn" title="Fullscreen" data-action="fullscreen">
+      <svg viewBox="0 0 24 24"><path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zm-12 12H3v6h6v-2H5v-4zm14 4v-4h2v6h-6v-2z"/></svg>
+    </button>
+    <div id="interact-prompt">[ E ] Interact</div>
+    <div id="xp-toast">+30 XP</div>
+    <div id="streak-toast" style="position:absolute;top:90px;left:50%;transform:translateX(-50%);font-family:'Press Start 2P',monospace;font-size:9px;color:#ff9500;opacity:0;transition:opacity .3s,transform .2s;pointer-events:none;white-space:nowrap;text-shadow:0 0 10px #ff9500;"></div>
+    <div id="controls-hint" class="hidden">WASD / ARROWS / MOUSE CLICK — MOVE &nbsp;·&nbsp; E / CLICK SERVER — INTERACT</div>
+  </div>
+
+  <!-- Concept brief -->
+  <div id="brief-overlay" class="overlay">
+    <div id="brief-box">
+      <div class="brief-titlebar"><span class="brief-icon">📖</span><span id="brief-title">CONCEPT BRIEF</span></div>
+      <div id="brief-body"></div>
+      <div class="brief-actions">
+        <button class="brief-btn answer" data-action="brief-continue">▶ CONTINUE TO QUESTION &nbsp;&nbsp;<span style="font-size:7px;opacity:0.6;">[SPACE]</span></button>
+        <button class="brief-btn" data-action="brief-skip" style="border-color:#ffffff20;color:#ffffff40;flex:0 0 auto;padding:11px 14px;font-size:7px;" title="Skip this terminal [ESC]">✕ SKIP<br><span style="font-size:6px;opacity:0.5;">[ESC]</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Terminal question -->
+  <div id="terminal-overlay" class="overlay">
+    <div id="terminal-box">
+      <div class="term-titlebar">
+        <div class="term-dot" style="background:#ff4d6d;"></div>
+        <div class="term-dot" style="background:#ffb347;"></div>
+        <div class="term-dot" style="background:#00e5a0;"></div>
+        <span style="margin-left:6px;" id="term-title">terminal</span><span style="margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:9px;color:#ffffff30;">A · B · C to answer</span>
+      </div>
+      <div class="term-body" id="term-body"></div>
+      <div class="choices-wrap" id="choices-wrap"></div>
+      <div class="term-feedback" id="term-feedback"></div>
+      <div style="display:flex;gap:8px;padding:0 14px 14px;">
+        <button class="close-btn" id="close-btn" style="display:none;flex:1;margin:0;" data-action="close-terminal">[ ESC ] Close terminal</button>
+        <button id="freeze-btn" data-action="freeze-time">❄ FREEZE</button>
+        <button id="review-brief-btn" data-action="review-brief" style="display:none;flex:0 0 auto;margin:0;background:transparent;border:1px solid #ffb34760;color:#ffb347;font-family:'Press Start 2P',monospace;font-size:6px;padding:7px 10px;cursor:pointer;white-space:nowrap;">📖 BRIEF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop -->
+  <div id="shop-screen" class="overlay">
+    <div id="shop-inner">
+      <div id="shop-header">
+        <div id="shop-title">🛒 ITEM SHOP</div>
+        <div id="shop-xp-display">⚡ <span id="shop-xp-val">0</span> XP available</div>
+      </div>
+      <div id="shop-nopowerups-msg" style="display:none;font-family:'Share Tech Mono',monospace;font-size:10px;color:#ff4d6d60;text-align:center;padding:4px;border:1px solid #ff4d6d20;margin-bottom:8px;">🔴 Power-ups disabled on Staff+ difficulties</div>
+      <div id="shop-subtitle">Spend your XP on upgrades. Gameplay items last 1 chapter. Power-ups are permanent for this run.</div>
+      <div class="shop-section-title">── SKINS ──</div>
+      <div id="shop-grid-skins" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;"></div>
+      <div class="shop-section-title">── GAMEPLAY ──</div>
+      <div class="shop-grid" id="shop-grid-gameplay"></div>
+      <div class="shop-section-title" id="shop-section-powerups-title">── POWER-UPS ──</div>
+      <div class="shop-section"><div class="shop-grid" id="shop-grid-powerups"></div></div>
+      <button id="shop-continue-btn" data-action="shop-continue">CONTINUE TO NEXT LEVEL ▶</button>
+    </div>
+  </div>
+
+  <!-- Random event -->
+  <div id="event-overlay" class="overlay" style="position:absolute;inset:0;background:#000000ee;display:none;align-items:center;justify-content:center;z-index:32;pointer-events:all;flex-direction:column;gap:14px;">
+    <div id="event-icon" style="font-size:48px;"></div>
+    <div id="event-title" style="font-family:'Press Start 2P',monospace;font-size:12px;color:#ffb347;text-align:center;"></div>
+    <div id="event-desc" style="font-family:'Share Tech Mono',monospace;font-size:13px;color:#aaa;text-align:center;max-width:400px;"></div>
+    <button id="event-ok-btn" data-action="event-ok" style="font-family:'Press Start 2P',monospace;font-size:9px;background:transparent;border:2px solid #ffb347;color:#ffb347;padding:10px 24px;cursor:pointer;margin-top:6px;">OK, GOT IT</button>
+  </div>
+
+  <!-- Level clear -->
+  <div id="levelclear" class="overlay">
+    <h2 id="lc-title">LEVEL CLEAR!</h2>
+    <p id="lc-sub">All incidents resolved.</p>
+    <p id="lc-xp" style="color:#00e5a0;font-family:'Press Start 2P',monospace;font-size:10px;"></p>
+    <button class="next-btn" id="next-level-btn" data-action="level-clear-next">NEXT LEVEL ▶</button>
+  </div>
+
+  <!-- Win -->
+  <div id="winscreen" class="overlay">
+    <h1>🏆 ZERO DOWNTIME<br>COMPLETE!</h1>
+    <p id="win-xp" style="color:#00e5a0;font-family:'Press Start 2P',monospace;font-size:11px;"></p>
+    <p>You've mastered the entire DevOps pipeline.</p>
+    <p style="color:#aaa;font-size:11px;margin-top:4px;">Docker · K8s · GitOps · Observability · Databases · Incidents</p>
+    <div id="lb-submit-area" style="display:flex;gap:8px;align-items:center;margin-top:4px;">
+      <input id="lb-name-input" maxlength="16" placeholder="Your name" style="font-family:'Share Tech Mono',monospace;font-size:12px;background:#0d1520;border:1px solid #ffffff30;color:#fff;padding:6px 10px;width:140px;"/>
+      <button data-action="submit-score" style="font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:1px solid #00e5a0;color:#00e5a0;padding:8px 12px;cursor:pointer;">SUBMIT</button>
+    </div>
+    <div id="lb-submitted" style="display:none;font-family:'Share Tech Mono',monospace;font-size:11px;color:#00e5a0;">✓ Score submitted!</div>
+    <div id="lb-list" style="width:380px;max-width:94%;margin-top:8px;"></div>
+    <button class="restart-btn" data-action="restart">▶ PLAY AGAIN</button>
+  </div>
+
+  <!-- Difficulty select -->
+  <div id="diff-screen" class="overlay">
+    <div id="resume-banner" style="display:none;font-family:'Share Tech Mono',monospace;font-size:12px;color:#00e5a0;background:#00e5a010;border:1px solid #00e5a030;padding:10px 18px;text-align:center;margin-bottom:-6px;width:260px;">
+      <span id="resume-text"></span><br><br>
+      <button data-action="resume" style="font-family:'Press Start 2P',monospace;font-size:8px;background:transparent;border:2px solid #00e5a0;color:#00e5a0;padding:8px 16px;cursor:pointer;margin-right:8px;">RESUME</button>
+      <button data-action="new-run" style="font-family:'Press Start 2P',monospace;font-size:8px;background:transparent;border:1px solid #ffffff30;color:#ffffff50;padding:8px 12px;cursor:pointer;">NEW RUN</button>
+    </div>
+    <h2>SELECT<br>DIFFICULTY</h2>
+    <div class="diff-sub">Higher difficulties remove briefs and cut timers.<br>CTO Mode: 10s timer, no help at all.</div>
+    <div id="diff-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+
+  <!-- Start -->
+  <div id="startscreen" class="overlay">
+    <h1>ZERO<br>DOWNTIME</h1>
+    <div class="sub">A DevOps Learning RPG<br><br><span id="start-stats">10 Levels · 121 Challenges</span></div>
+    <button class="start-btn" data-action="press-start">▶ PRESS START</button>
+  </div>
+
+  <!-- Skin select -->
+  <div id="skin-screen" class="overlay">
+    <h2>CHOOSE YOUR SKIN</h2>
+    <div class="skin-sub">Pick your character. You can change this anytime in the shop.</div>
+    <div id="skin-grid"></div>
+    <button id="skin-confirm-btn" data-action="confirm-skin">✓ CONFIRM SKIN</button>
+    <button id="skin-back-btn" data-action="skin-back">← BACK</button>
+  </div>
+
+  <!-- Profiles -->
+  <div id="profile-screen" class="overlay">
+    <div id="profile-inner">
+      <div id="profile-header">SELECT PROFILE</div>
+      <div id="slot-list"></div>
+      <button id="profile-new-btn" data-action="new-profile">＋ NEW PROFILE</button>
+      <button id="profile-back-btn" data-action="profile-back">← BACK</button>
+      <div id="delete-all-wrap" style="margin-top:4px;">
+        <button id="delete-all-btn" data-action="delete-all-ask" style="font-family:'Press Start 2P',monospace;font-size:6px;background:transparent;border:1px solid #ff4d6d30;color:#ff4d6d40;padding:7px;cursor:pointer;width:100%;transition:all .15s;">🗑 DELETE ALL PROFILES</button>
+        <div id="delete-all-confirm" style="display:none;background:#0a0008;border:1px solid #ff4d6d60;padding:10px;margin-top:4px;text-align:center;">
+          <div style="font-family:'Press Start 2P',monospace;font-size:7px;color:#ff4d6d;margin-bottom:8px;">DELETE ALL SAVES?</div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:#aaa;margin-bottom:10px;">This cannot be undone.</div>
+          <div style="display:flex;gap:8px;">
+            <button data-action="delete-all" style="font-family:'Press Start 2P',monospace;font-size:7px;background:#ff4d6d20;border:1px solid #ff4d6d;color:#ff4d6d;padding:8px;cursor:pointer;flex:1;">YES, DELETE ALL</button>
+            <button data-action="delete-all-cancel" style="font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:1px solid #ffffff20;color:#ffffff50;padding:8px;cursor:pointer;flex:1;">CANCEL</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Name entry -->
+  <div id="name-modal" class="overlay">
+    <h3>ENTER YOUR NAME</h3>
+    <input id="name-input" maxlength="12" placeholder="YourName"/>
+    <div id="name-char-count" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:#ffffff40;text-align:right;margin-top:3px;">12 left</div>
+    <div id="name-modal-btns">
+      <button class="modal-btn ok" data-action="create-profile">CREATE</button>
+      <button class="modal-btn cancel" data-action="cancel-profile">CANCEL</button>
+    </div>
+  </div>
+
+  <div id="save-indicator">💾 SAVED</div>
+</div>
+</div>
+</div>
+
+<!-- Touch controls live outside the scaled area so they keep their real size -->
+<div id="touch-controls">
+  <div id="dpad">
+    <div class="dpad-btn" id="dpad-up" data-dir="up">▲</div>
+    <div class="dpad-btn" id="dpad-left" data-dir="left">◀</div>
+    <div class="dpad-btn" id="dpad-right" data-dir="right">▶</div>
+    <div class="dpad-btn" id="dpad-down" data-dir="down">▼</div>
+  </div>
+  <div id="touch-interact">E<br>ACT</div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

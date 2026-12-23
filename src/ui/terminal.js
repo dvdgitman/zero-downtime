@@ -1,0 +1,246 @@
+// Concept brief + terminal question screens, answer scoring, timer, items.
+import { $, open, close, isOpen, registerActions, toast, streakToast, shake } from './dom.js';
+import { state, bus, hasItem, consumeItem, addXP } from '../systems/state.js';
+import { DIFFICULTY } from '../data/difficulty.js';
+import { linkTerms, escHtml } from '../systems/terms.js';
+import { playSound } from '../systems/audio.js';
+import { saveGame } from '../systems/save.js';
+
+let pending = null;      // terminal waiting behind the brief
+let active = null;       // terminal currently open (choices shuffled)
+let answered = false;
+let lastOfLevel = false;
+const timer = { total: 0, left: 0, id: null, frozen: false };
+
+const diff = () => DIFFICULTY[state.difficulty];
+export const terminalOpen = () => isOpen('terminal-overlay');
+export const briefOpen = () => isOpen('brief-overlay');
+
+// ── Brief ────────────────────────────────────────────────────────────────────
+export function openBriefing(t) {
+  if (terminalOpen() || briefOpen()) return;
+  if (!t.brief || (!diff().briefs && !hasItem('brief_peek'))) { openTerminal(t); return; }
+  pending = t;
+  $('brief-title').textContent = t.label.toUpperCase() + ' — CONCEPT BRIEF';
+  $('brief-body').innerHTML =
+    `<div class="brief-concept">${linkTerms(t.brief.concept)}</div>` +
+    `<div class="brief-text">${linkTerms(t.brief.explain)}</div>` +
+    (t.brief.tip ? `<div class="brief-tip">💡 ${linkTerms(t.brief.tip)}</div>` : '');
+  open('brief-overlay');
+  playSound('interact');
+}
+
+function briefToQuestion() {
+  close('brief-overlay');
+  const t = pending; pending = null;
+  if (t) openTerminal(t);
+}
+function skipBrief() { close('brief-overlay'); pending = null; }
+
+// ── Terminal ─────────────────────────────────────────────────────────────────
+function shuffled(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+export function openTerminal(t) {
+  if (terminalOpen()) return;
+  active = { ...t, choices: shuffled(t.choices) };
+  answered = false; lastOfLevel = false;
+  const d = diff();
+  $('term-title').textContent = 'terminal — ' + t.label;
+  $('term-body').innerHTML = active.lines.map(l => `<div class="term-line term-${l.t}">${linkTerms(l.v)}</div>`).join('') +
+    `<div class="term-q">&gt; ${linkTerms(active.q)}</div>`;
+  $('choices-wrap').innerHTML = active.choices.map((ch, i) =>
+    `<button class="tchoice" data-action="pick" data-i="${i}">${String.fromCharCode(65 + i)}. ${escHtml(ch.t)}</button>`).join('');
+  $('term-feedback').style.display = 'none';
+  $('close-btn').style.display = 'none';
+  $('review-brief-btn').style.display = active.brief && (d.reviewBtn || hasItem('brief_peek')) ? 'block' : 'none';
+  open('terminal-overlay');
+  playSound('interact');
+
+  // Timer
+  let secs = hasItem('no_timer') ? 0 : d.timer;
+  if (secs && hasItem('time_extend')) secs += 15;
+  startTimer(secs);
+  $('freeze-btn').style.display = secs && hasItem('freeze_time') ? 'block' : 'none';
+
+  // Hint: strike out one wrong answer (only on difficulties with hints)
+  if (d.hints && (hasItem('auto_hint') || hasItem('hint_reveal'))) {
+    const wrong = active.choices.map((c, i) => (c.c ? -1 : i)).filter(i => i >= 0);
+    const idx = wrong[Math.floor(Math.random() * wrong.length)];
+    const btn = $('choices-wrap').children[idx];
+    if (btn) {
+      btn.disabled = true; btn.classList.add('eliminated-by-item');
+      btn.innerHTML = `<span style="margin-right:5px">💡</span><s>${escHtml(btn.textContent.trim())}</s><span style="float:right;font-size:9px;color:#ffb347;font-family:monospace"> HINT</span>`;
+    }
+    if (!hasItem('auto_hint')) consumeItem('hint_reveal');
+  }
+}
+
+function startTimer(secs) {
+  stopTimer();
+  if (!secs) return;
+  Object.assign(timer, { total: secs, left: secs, frozen: false });
+  const wrap = $('timer-bar-wrap'), bar = $('timer-bar');
+  wrap.classList.remove('frozen'); wrap.style.display = 'block';
+  bar.style.transition = 'width .1s linear, background .3s';
+  bar.style.background = diff().color; bar.style.width = '100%';
+  timer.id = setInterval(() => {
+    if (timer.frozen) return;
+    timer.left -= 0.1;
+    bar.style.width = Math.max(0, timer.left / timer.total * 100) + '%';
+    if (timer.left <= 10) bar.style.background = '#ff4d6d';
+    if (timer.left <= 0) { stopTimer(); resolve(-1); }
+  }, 100);
+}
+
+function stopTimer() {
+  clearInterval(timer.id); timer.id = null;
+  $('timer-bar-wrap').style.display = 'none';
+}
+
+function freezeTime() {
+  if (!timer.id || timer.frozen || !hasItem('freeze_time')) return;
+  timer.frozen = true; consumeItem('freeze_time');
+  $('timer-bar-wrap').classList.add('frozen');
+  $('freeze-btn').style.display = 'none';
+  playSound('freeze'); toast('❄ TIMER FROZEN');
+}
+
+/** i = chosen index, or -1 for a timeout. */
+function resolve(i) {
+  if (answered || !active) return;
+  answered = true;
+  const t = active; const ok = i >= 0 && t.choices[i].c;
+  [...$('choices-wrap').children].forEach((b, j) => {
+    if (t.choices[j].c) b.classList.add('correct'); else if (j === i) b.classList.add('wrong');
+    b.disabled = true;
+  });
+  stopTimer();
+  $('freeze-btn').style.display = 'none';
+  $('review-brief-btn').style.display = 'none';
+  $('close-btn').style.display = 'block';
+  const fb = $('term-feedback');
+  fb.innerHTML = `<span class="${ok ? 'fb-ok' : 'fb-bad'}">${ok ? '✓ Correct! ' : i < 0 ? "⏱ Time's up! " : '✗ Wrong. '}${linkTerms(ok ? t.ok : t.bad)}</span>`;
+  fb.style.display = 'block';
+  if (ok) onCorrect(t); else onWrong();
+}
+
+function onCorrect(t) {
+  playSound('correct');
+  bumpStreak();
+  let earned = t.xp;
+  if (state.multiplier > 1) earned = Math.round(earned * state.multiplier);
+  if (hasItem('xp_boost')) earned = Math.round(earned * 1.5);
+  if (hasItem('double_xp')) earned *= 2;
+  if (hasItem('xp_magnet')) earned += 25;
+  addXP(earned);
+  toast('+' + earned + ' XP');
+  state.answered.add(t.id);
+  bus.emit('answered', t.id);
+  bus.emit('burst-player', { color: state.level.accentColor, count: 28 });
+  lastOfLevel = state.level.terminals.every(x => state.answered.has(x.id));
+  if (lastOfLevel) {
+    $('term-feedback').insertAdjacentHTML('beforeend',
+      `<button id="next-chapter-btn" data-action="next-chapter">▶ NEXT CHAPTER &nbsp;<span style="font-size:7px;opacity:0.6">[ENTER]</span></button>`);
+  }
+  saveGame();
+}
+
+function onWrong() {
+  playSound('wrong');
+  shake('terminal-box');
+  const pen = diff().penalty;
+  if (pen > 0) {
+    if (hasItem('xp_insurance')) toast('🛡 INSURED — no XP lost');
+    else if (hasItem('second_chance')) { consumeItem('second_chance'); toast('🔄 SHIELDED!'); }
+    else { addXP(-pen); toast('-' + pen + ' XP'); }
+  }
+  if (hasItem('marathon') && state.streak > 0) { streakToast('🏃 MARATHON — streak kept', '#7dd3fc'); }
+  else if (hasItem('streak_save') && state.streak > 0) { consumeItem('streak_save'); streakToast('🔥 STREAK SAVED', '#ffb347'); }
+  else {
+    if (state.streak >= 3) streakToast('💔 STREAK LOST', '#aaa');
+    state.streak = 0; state.multiplier = 1; bus.emit('streak');
+  }
+  saveGame();
+}
+
+function bumpStreak() {
+  state.streak++;
+  const s = state.streak;
+  if (s === 3) { state.multiplier = 1.5; streakToast('🔥 3 STREAK  x1.5 XP!', '#ff9500'); playSound('streak'); }
+  else if (s === 5) { state.multiplier = 2; streakToast('⚡ 5 STREAK  x2 XP!!', '#ff4d6d'); playSound('streak'); }
+  else if (s >= 8) { state.multiplier = 3; streakToast(`💀 ${s} STREAK  x3 XP!!!`, '#e879f9'); }
+  bus.emit('streak');
+}
+
+export function closeTerminal() {
+  if (!terminalOpen()) return;
+  stopTimer();
+  close('terminal-overlay');
+  const wasLast = lastOfLevel;
+  active = null; lastOfLevel = false;
+  if (wasLast) bus.emit('level-complete');
+}
+
+function reviewBrief() {
+  if (!active || answered) return;
+  const t = active; stopTimer();
+  close('terminal-overlay'); active = null;
+  pending = t;
+  $('brief-title').textContent = t.label.toUpperCase() + ' — CONCEPT BRIEF';
+  $('brief-body').innerHTML = `<div class="brief-concept">${linkTerms(t.brief.concept)}</div><div class="brief-text">${linkTerms(t.brief.explain)}</div>` +
+    (t.brief.tip ? `<div class="brief-tip">💡 ${linkTerms(t.brief.tip)}</div>` : '');
+  open('brief-overlay');
+}
+
+/** Keyboard handling while the brief or terminal is up. Returns true if consumed. */
+export function handleOverlayKey(e) {
+  const k = e.key;
+  if (briefOpen()) {
+    if (k === ' ' || k === 'Enter') { briefToQuestion(); return true; }
+    if (k === 'Escape') { skipBrief(); return true; }
+    return true;   // swallow movement keys
+  }
+  if (terminalOpen()) {
+    if (k === 'Escape') { closeTerminal(); return true; }
+    if (k === 'Enter' && answered) { closeTerminal(); return true; }
+    if (!answered) {
+      const idx = { a: 0, b: 1, c: 2, d: 3, 1: 0, 2: 1, 3: 2, 4: 3 }[k.toLowerCase()];
+      const btn = idx !== undefined && $('choices-wrap').children[idx];
+      if (btn && !btn.disabled) resolve(idx);
+    }
+    return true;
+  }
+  return false;
+}
+
+export function resetTerminalUI() {
+  stopTimer(); close('terminal-overlay'); close('brief-overlay');
+  active = null; pending = null; lastOfLevel = false;
+}
+
+export function initTerminal() {
+  registerActions({
+    'brief-continue': briefToQuestion,
+    'brief-skip': skipBrief,
+    'pick': el => resolve(+el.dataset.i),
+    'close-terminal': closeTerminal,
+    'next-chapter': closeTerminal,
+    'review-brief': reviewBrief,
+    'freeze-time': freezeTime,
+  });
+  // Swipe left/right on touch to pick the first/last available answer (v1 feature).
+  let sx = 0, sy = 0;
+  document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!terminalOpen() || answered) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) < 40 || Math.abs(dy) > Math.abs(dx)) return;
+    const btns = [...$('choices-wrap').children].filter(b => !b.disabled);
+    const b = dx < 0 ? btns[0] : btns[btns.length - 1];
+    if (b) resolve(+b.dataset.i);
+  }, { passive: true });
+}

@@ -1,0 +1,20 @@
+{
+  "name": "zero-downtime",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Zero Downtime — a DevOps learning RPG (Phaser edition)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "node scripts/check-data.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  }
+}

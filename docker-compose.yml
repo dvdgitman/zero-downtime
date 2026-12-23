@@ -1,7 +1,7 @@
 services:
-  pagerdev:
-    image: davidgman/zerodowntime:1.0.0
-    container_name: pagerdev-game
+  zerodowntime:
+    image: davidgman/zero-downtime:latest
+    container_name: zerodowntime
     restart: unless-stopped
     ports:
       - "32712:80"
