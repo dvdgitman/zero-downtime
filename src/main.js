@@ -8,6 +8,7 @@ import { initFlow } from './systems/flow.js';
 import { initHUD } from './ui/hud.js';
 import { initTerminal, openBriefing } from './ui/terminal.js';
 import { state } from './systems/state.js';
+import { audio } from './systems/audio.js';
 import { initScreens, bindFlow as bindScreens } from './ui/screens.js';
 import { initMenus, bindFlow as bindMenus } from './ui/menus.js';
 import { $, close } from './ui/dom.js';
@@ -62,7 +63,7 @@ async function boot() {
     bindScreens(flow); bindMenus(flow);
     close('loading');
     rescale();
-    window.__zd = { game, scene, state, openBriefing };   // handy for debugging in the console
+    window.__zd = { game, scene, state, openBriefing, audio };   // handy for debugging in the console
   });
 }
 

@@ -1,276 +1,41 @@
-// Per-level procedural chiptune settings.
-// Generated from the legacy single-file build; edit freely.
+// Per-chapter lo-fi settings for the procedural music engine (systems/audio.js).
+//   bpm      tempo (lo-fi sits around 70–90)
+//   chords   one chord per bar, MIDI note numbers, voiced around middle C
+//   swing    0.5 = straight 16ths, ~0.6 = laid-back hip-hop swing
+//   drums    'soft' | 'full' | 'driving'
+//   melody   chance per beat of a sparse melody note (0–1)
+//   mood     'warm' | 'dreamy' | 'tense' — sets filter brightness + reverb
 
+const C = (...n) => n;
 export const LEVEL_MUSIC = [
-  {
-    "bpm": 128,
-    "bass": [
-      65.41,
-      65.41,
-      73.42,
-      65.41,
-      87.31,
-      65.41,
-      73.42,
-      65.41
-    ],
-    "scale": [
-      130.81,
-      146.83,
-      174.61,
-      196,
-      220,
-      261.63,
-      293.66,
-      349.23,
-      392,
-      440
-    ],
-    "kickEvery": 4,
-    "vibe": "upbeat"
-  },
-  {
-    "bpm": 140,
-    "bass": [
-      73.42,
-      73.42,
-      65.41,
-      87.31,
-      98,
-      73.42,
-      65.41,
-      110
-    ],
-    "scale": [
-      138.59,
-      155.56,
-      185,
-      207.65,
-      246.94,
-      277.18,
-      311.13,
-      369.99,
-      415.3,
-      493.88
-    ],
-    "kickEvery": 4,
-    "vibe": "tense"
-  },
-  {
-    "bpm": 132,
-    "bass": [
-      87.31,
-      87.31,
-      73.42,
-      65.41,
-      87.31,
-      110,
-      87.31,
-      65.41
-    ],
-    "scale": [
-      130.81,
-      146.83,
-      174.61,
-      196,
-      220,
-      261.63,
-      293.66,
-      349.23,
-      392,
-      440
-    ],
-    "kickEvery": 4,
-    "vibe": "driving"
-  },
-  {
-    "bpm": 112,
-    "bass": [
-      55,
-      55,
-      61.74,
-      55,
-      65.41,
-      55,
-      61.74,
-      49
-    ],
-    "scale": [
-      110,
-      123.47,
-      146.83,
-      164.81,
-      185,
-      220,
-      246.94,
-      293.66,
-      329.63,
-      369.99
-    ],
-    "kickEvery": 8,
-    "vibe": "ambient"
-  },
-  {
-    "bpm": 120,
-    "bass": [
-      41.2,
-      41.2,
-      49,
-      41.2,
-      36.71,
-      41.2,
-      49,
-      43.65
-    ],
-    "scale": [
-      82.41,
-      92.5,
-      110,
-      123.47,
-      138.59,
-      164.81,
-      185,
-      220,
-      246.94,
-      277.18
-    ],
-    "kickEvery": 2,
-    "vibe": "heavy"
-  },
-  {
-    "bpm": 118,
-    "bass": [
-      65.41,
-      73.42,
-      65.41,
-      73.42,
-      82.41,
-      65.41,
-      73.42,
-      65.41
-    ],
-    "scale": [
-      130.81,
-      155.56,
-      174.61,
-      196,
-      220,
-      261.63,
-      311.13,
-      349.23,
-      392,
-      440
-    ],
-    "kickEvery": 4,
-    "vibe": "smooth"
-  },
-  {
-    "bpm": 110,
-    "bass": [
-      55,
-      55,
-      61.74,
-      49,
-      55,
-      58.27,
-      49,
-      55
-    ],
-    "scale": [
-      110,
-      116.54,
-      138.59,
-      155.56,
-      164.81,
-      220,
-      233.08,
-      277.18,
-      311.13,
-      329.63
-    ],
-    "kickEvery": 8,
-    "vibe": "mysterious"
-  },
-  {
-    "bpm": 105,
-    "bass": [
-      36.71,
-      36.71,
-      41.2,
-      32.7,
-      36.71,
-      43.65,
-      36.71,
-      32.7
-    ],
-    "scale": [
-      73.42,
-      82.41,
-      98,
-      110,
-      116.54,
-      146.83,
-      164.81,
-      196,
-      220,
-      233.08
-    ],
-    "kickEvery": 4,
-    "vibe": "deep"
-  },
-  {
-    "bpm": 160,
-    "bass": [
-      82.41,
-      82.41,
-      87.31,
-      73.42,
-      82.41,
-      87.31,
-      73.42,
-      82.41
-    ],
-    "scale": [
-      164.81,
-      174.61,
-      196,
-      220,
-      246.94,
-      329.63,
-      349.23,
-      392,
-      440,
-      493.88
-    ],
-    "kickEvery": 2,
-    "vibe": "urgent"
-  },
-  {
-    "bpm": 90,
-    "bass": [
-      27.5,
-      27.5,
-      30.87,
-      24.5,
-      27.5,
-      32.7,
-      27.5,
-      24.5
-    ],
-    "scale": [
-      55,
-      61.74,
-      73.42,
-      82.41,
-      87.31,
-      110,
-      123.47,
-      146.83,
-      164.81,
-      174.61
-    ],
-    "kickEvery": 4,
-    "vibe": "epic"
-  }
+  // 1 Server Room — classic Fmaj7 → Em7 → Dm7 → Cmaj7
+  { bpm: 78, swing: 0.6, drums: 'soft', melody: 0.18, mood: 'warm',
+    chords: [C(53, 57, 60, 64), C(52, 55, 59, 62), C(50, 53, 57, 60), C(48, 52, 55, 59)] },
+  // 2 K8s Cluster — ii–V–I–vi in Bb
+  { bpm: 82, swing: 0.6, drums: 'full', melody: 0.22, mood: 'warm',
+    chords: [C(48, 51, 55, 58), C(53, 57, 60, 63), C(46, 50, 53, 57), C(55, 58, 62, 65)] },
+  // 3 Pipeline HQ — dreamy Ebmaj7 → Dm7 → Cm9 → Bbmaj7
+  { bpm: 76, swing: 0.62, drums: 'soft', melody: 0.25, mood: 'dreamy',
+    chords: [C(51, 55, 58, 62), C(50, 53, 57, 60), C(48, 51, 55, 62), C(46, 50, 53, 57)] },
+  // 4 Cloud Ops — bright Gmaj9 → Em9 → Cmaj7 → D6
+  { bpm: 84, swing: 0.58, drums: 'full', melody: 0.25, mood: 'warm',
+    chords: [C(55, 59, 62, 69), C(52, 55, 59, 66), C(48, 52, 55, 59), C(50, 54, 57, 59)] },
+  // 5 Infra Deep — deep Am9 → Fmaj7 → Dm9 → E7
+  { bpm: 74, swing: 0.62, drums: 'soft', melody: 0.15, mood: 'dreamy',
+    chords: [C(45, 52, 55, 59), C(53, 57, 60, 64), C(50, 53, 57, 64), C(52, 56, 59, 62)] },
+  // 6 GitOps — Dmaj7 → Bm7 → Gmaj7 → A7sus
+  { bpm: 86, swing: 0.58, drums: 'full', melody: 0.28, mood: 'warm',
+    chords: [C(50, 54, 57, 61), C(47, 50, 54, 57), C(55, 59, 62, 66), C(57, 62, 64, 67)] },
+  // 7 Observability — Cmaj9 → Am7 → Fmaj9 → G6
+  { bpm: 80, swing: 0.6, drums: 'full', melody: 0.3, mood: 'dreamy',
+    chords: [C(48, 52, 59, 62), C(45, 52, 55, 60), C(53, 57, 64, 67), C(55, 59, 62, 64)] },
+  // 8 Databases — minor Cm7 → Abmaj7 → Fm9 → G7b9
+  { bpm: 84, swing: 0.58, drums: 'full', melody: 0.22, mood: 'tense',
+    chords: [C(48, 51, 55, 58), C(44, 48, 51, 55), C(53, 56, 60, 67), C(55, 59, 62, 68)] },
+  // 9 Incident — tense Em9 → Cmaj7#11 → Am7 → B7
+  { bpm: 90, swing: 0.55, drums: 'driving', melody: 0.3, mood: 'tense',
+    chords: [C(52, 55, 59, 66), C(48, 52, 54, 59), C(45, 52, 55, 60), C(47, 51, 54, 57)] },
+  // 10 Meltdown — dark Dm9 → Bbmaj7 → Gm7 → A7
+  { bpm: 92, swing: 0.55, drums: 'driving', melody: 0.35, mood: 'tense',
+    chords: [C(50, 53, 57, 64), C(46, 50, 53, 57), C(43, 50, 53, 58), C(45, 49, 52, 55)] },
 ];
-
