@@ -8,22 +8,22 @@ import { openBriefing } from '../ui/terminal.js';
 import { openDialogue } from '../ui/screens.js';
 import { playSound } from '../systems/audio.js';
 import {
-  TEX_SCALE, CHAR_TOP, NPC_FRAMES, GLYPHS, TERM_TEX,
+  TEX_SCALE, CHAR_TOP, NPC_FRAMES, TERM_TEX,
   bakeShared, bakeLevel, bakePlayer, bakeNPC, bakeTerminal,
 } from '../art/bake.js';
 
 export const WORLD_W = 800, WORLD_H = 520;
 const P_W = 20, P_H = 28;                      // player hit box, as v1
 const BOUNDS = { x: 34, y: 34, r: WORLD_W - 34, b: WORLD_H - 98 };
-const FONT_PIXEL = '"Press Start 2P", monospace';
-const FONT_MONO = '"Share Tech Mono", monospace';
+const FONT = 'Inter, system-ui, sans-serif';
+const hexInt = c => Phaser.Display.Color.HexStringToColor(c).color;
 
 export class WorldScene extends Phaser.Scene {
   constructor() { super('world'); }
 
   create() {
     const zoom = this.scale.width / WORLD_W;
-    this.cameras.main.setZoom(zoom).centerOn(WORLD_W / 2, WORLD_H / 2).setBackgroundColor('#07101a');
+    this.cameras.main.setZoom(zoom).centerOn(WORLD_W / 2, WORLD_H / 2).setBackgroundColor('#0a0c11');
     bakeShared(this);
     this.physics.world.setBounds(BOUNDS.x, BOUNDS.y, BOUNDS.r - BOUNDS.x, BOUNDS.b - BOUNDS.y);
 
@@ -41,7 +41,7 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.existing(this.body);
     this.body.body.setCollideWorldBounds(true);
     this.playerSprite = this.add.sprite(0, 0, '__WHITE').setOrigin(0.5, 0).setScale(1 / TEX_SCALE).setVisible(false);
-    this.nameLabel = this.text('', FONT_PIXEL, 6, '#00e5a0').setOrigin(0.5, 0).setDepth(50).setShadow(0, 0, '#00e5a080', 6, false, true);
+    this.nameLabel = null;
     this.gun = this.add.graphics().setDepth(41);
     this.bulletGfx = this.add.graphics().setDepth(55);
     this.leds = this.add.graphics().setDepth(3);
@@ -65,6 +65,20 @@ export class WorldScene extends Phaser.Scene {
     return this.add.text(0, 0, str, { fontFamily: family, fontSize: size + 'px', color, resolution: TEX_SCALE * 2 });
   }
 
+  /** Rounded name tag: dark glass pill with a coloured status dot. */
+  pill(str, color, { strong = false } = {}) {
+    const txt = this.add.text(0, 0, str, {
+      fontFamily: FONT, fontSize: '7px', fontStyle: strong ? '700' : '600', color: '#ececf1', resolution: TEX_SCALE * 3,
+    }).setOrigin(0.5, 0.5);
+    const h = 11, w = Math.ceil(txt.width) + 15;
+    txt.setX(2.5);
+    const g = this.add.graphics();
+    g.fillStyle(0x0b0d12, 0.82).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(0.6, hexInt(color), strong ? 0.7 : 0.35).strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.fillStyle(hexInt(color), 1).fillCircle(-w / 2 + 5.5, 0, 1.7);
+    return this.add.container(0, 0, [g, txt]).setDepth(50);
+  }
+
   // ── Level construction ─────────────────────────────────────────────────────
   buildLevel(level) {
     this.clearLevel();
@@ -73,8 +87,6 @@ export class WorldScene extends Phaser.Scene {
     const add = o => (L.push(o), o);
     const keys = bakeLevel(this, level);
     add(this.add.image(0, 0, keys.floor).setOrigin(0).setScale(1 / TEX_SCALE).setDepth(0));
-    this.sweep = add(this.add.image(32, 32, 'sweep').setOrigin(0).setDisplaySize(WORLD_W - 64, 24)
-      .setTint(Phaser.Display.Color.HexStringToColor(level.accentColor).color).setAlpha(0x10 / 255).setDepth(1));
     add(this.add.image(0, 0, keys.room).setOrigin(0).setScale(1 / TEX_SCALE).setDepth(2));
 
     this.solids = this.physics.add.staticGroup();
@@ -89,8 +101,9 @@ export class WorldScene extends Phaser.Scene {
     this.terms = level.terminals.map(t => {
       const box = add(this.add.image(t.x - TERM_TEX.pad, t.y - TERM_TEX.pad, '__WHITE').setOrigin(0).setScale(1 / TEX_SCALE).setDepth(4));
       const bars = add(this.add.image(t.x, t.y, 'term-bars').setOrigin(0).setScale(1 / TEX_SCALE).setDepth(4.1));
-      this.levelTweens.push(this.tweens.add({ targets: bars, alpha: { from: 0.7, to: 0.14 }, duration: 1250, yoyo: true, repeat: -1, ease: 'Sine.InOut' }));
-      const label = add(this.text('!', FONT_MONO, 8, '#ffb347').setOrigin(0.5, 0).setFontStyle('bold').setDepth(50).setPosition(t.x + 12, t.y - 13));
+      this.levelTweens.push(this.tweens.add({ targets: bars, alpha: { from: 0.9, to: 0.35 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' }));
+      const label = add(this.add.image(t.x + 12, t.y - 6, 'badge-alert').setScale(1 / TEX_SCALE).setDepth(50));
+      this.levelTweens.push(this.tweens.add({ targets: label, y: t.y - 8, duration: 900 + Math.random() * 300, yoyo: true, repeat: -1, ease: 'Sine.InOut' }));
       return { t, box, bars, label };
     });
     this.refreshTerminals();
@@ -101,8 +114,7 @@ export class WorldScene extends Phaser.Scene {
       const key = bakeNPC(this, n, egg2 ? 'ninja' : egg1 ? 'anime' : 'normal', i);
       const spr = add(this.add.sprite(n.x + 10, n.y - CHAR_TOP, key, 0).setOrigin(0.5, 0).setScale(1 / TEX_SCALE).setDepth(10 + (n.y + 30) / 1000));
       spr.play({ key: key + '-idle', startFrame: Math.floor(Math.random() * NPC_FRAMES) });
-      const label = add(this.text(egg2 ? 'Ebola' : egg1 ? 'little girl' : n.label, FONT_PIXEL, 6, n.color)
-        .setOrigin(0.5, 0).setBackgroundColor('#06080fcc').setPadding(5, 2, 5, 2).setDepth(50));
+      const label = add(this.pill(egg2 ? 'Ebola' : egg1 ? 'little girl' : n.label, egg2 ? '#f2555a' : n.color));
       return { n, spr, label, dead: false, skull: null };
     });
 
@@ -112,7 +124,8 @@ export class WorldScene extends Phaser.Scene {
     this.clickTarget = null;
     this.applySkin();
     this.playerSprite.setVisible(true);
-    this.nameLabel.setText((state.profile?.name || 'AGENT').toUpperCase()).setVisible(true);
+    this.nameLabel?.destroy();
+    this.nameLabel = this.pill(state.profile?.name || 'Agent', level.accentColor, { strong: true });
     this.bullets = []; this.particles.forEach(p => p.img.destroy()); this.particles = [];
     releaseAll();
     this.fadeIn();
@@ -125,7 +138,7 @@ export class WorldScene extends Phaser.Scene {
     (this.layer || []).forEach(o => o.destroy());
     this.layer = null; this.terms = []; this.npcs = [];
     this.playerSprite?.setVisible(false);
-    this.nameLabel?.setVisible(false);
+    this.nameLabel?.destroy(); this.nameLabel = null;
     this.gun?.clear(); this.leds?.clear(); this.bulletGfx?.clear();
   }
 
@@ -141,9 +154,9 @@ export class WorldScene extends Phaser.Scene {
     const ac = lv.accentColor;
     for (const { t, box, bars, label } of this.terms) {
       const done = state.answered.has(t.id);
-      box.setTexture(done ? bakeTerminal(this, ac, '#0a2418') : bakeTerminal(this, '#ff4d6d', '#1a0a10'));
-      bars.setTint(Phaser.Display.Color.HexStringToColor(done ? ac : '#ff4d6d').color);
-      label.setText(done ? 'OK' : '!').setColor(done ? ac : '#ffb347');
+      box.setTexture(done ? bakeTerminal(this, ac, '#0c1a16') : bakeTerminal(this, '#f2555a', '#1c0f13'));
+      bars.setTint(hexInt(done ? ac : '#ff8a8d'));
+      label.setTexture(done ? 'badge-ok' : 'badge-alert').setTint(hexInt(done ? ac : '#f5a524'));
     }
   }
 
@@ -153,8 +166,8 @@ export class WorldScene extends Phaser.Scene {
     const ac = Phaser.Display.Color.HexStringToColor(lv.accentColor).color;
     for (const r of lv.props.racks) for (let i = 0; i < 3; i++) {
       const blink = Math.random() > 0.97;
-      if (blink) g.fillStyle(0xff4d6d, 1); else g.fillStyle(ac, Math.random() > 0.5 ? 1 : 0x50 / 255);
-      g.fillRect(r.x + 4 + i * 8, r.y + 4, 5, 3);
+      if (blink) g.fillStyle(0xf2555a, 1); else g.fillStyle(ac, Math.random() > 0.5 ? 0.95 : 0.3);
+      g.fillCircle(r.x + 5 + i * 4.5, r.y + 4.2, 1.1);
     }
   }
 
@@ -244,17 +257,16 @@ export class WorldScene extends Phaser.Scene {
 
   // ── Particles (v1 maths: units are px per 60fps frame) ─────────────────────
   burst(x, y, color, count, type = 'normal') {
-    const confetti = ['#00e5a0', '#4da6ff', '#a78bfa', '#ffb347', '#ff4d6d'];
+    const confetti = ['#3ee0a6', '#6aa8ff', '#a78bfa', '#f5a524', '#f2555a', '#ffffff'];
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
       const speed = type === 'explosion' ? 3 + Math.random() * 6 : type === 'confetti' ? 1 + Math.random() * 4 : 1.5 + Math.random() * 3;
       const size = type === 'explosion' ? 3 + Math.random() * 5 : 2 + Math.random() * 3;
-      const col = type === 'confetti' ? confetti[Math.floor(Math.random() * 5)] : color;
-      const glyph = Math.random() > 0.4 ? Math.floor(Math.random() * GLYPHS.length) : -1;
-      const img = glyph >= 0
-        ? this.add.image(x, y, 'glyph-' + glyph).setScale((size + 4) / 12 / TEX_SCALE)
-        : this.add.image(x, y, 'px').setDisplaySize(size, size);
-      img.setTint(Phaser.Display.Color.HexStringToColor(col).color).setDepth(60);
+      const col = type === 'confetti' ? confetti[Math.floor(Math.random() * confetti.length)] : color;
+      const img = type === 'confetti'
+        ? this.add.image(x, y, 'px').setDisplaySize(size * 0.8, size * 1.6).setRotation(Math.random() * Math.PI)
+        : this.add.image(x, y, 'spark').setDisplaySize(size * 2.2, size * 2.2).setBlendMode(Phaser.BlendModes.ADD);
+      img.setTint(hexInt(col)).setDepth(60);
       this.particles.push({ img, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - (type === 'explosion' ? 4 : 2), life: type === 'explosion' ? 1.2 : 1 });
     }
   }
@@ -295,8 +307,6 @@ export class WorldScene extends Phaser.Scene {
     this.updateParticles(dt);
     if (!state.running || !state.level || !this.layer) return;
 
-    if (this.sweep) this.sweep.y = 32 + ((time / 4000) % 1) * (WORLD_H - 96) - 12;
-
     const body = this.body.body;
     const blocked = anyBlocking();
     let vx = 0, vy = 0;
@@ -330,13 +340,13 @@ export class WorldScene extends Phaser.Scene {
     else if (spr.anims.isPlaying) { spr.stop(); spr.setFrame(0); }
     const top = this.body.y - P_H / 2;
     spr.setPosition(this.body.x, top - CHAR_TOP).setDepth(10 + (top + P_H) / 1000);
-    this.nameLabel.setPosition(this.body.x, top - 16);
+    this.nameLabel?.setPosition(this.body.x, top - 11);
     const frame = moving ? +spr.frame.name : 0;
     this.drawGun(moving ? Math.sin(frame * 1.57) * 2 : 0);
     for (const o of this.npcs) {
       if (o.dead) continue;
       const bob = Math.sin(+o.spr.frame.name / NPC_FRAMES * Math.PI * 2) * 1.5;
-      o.label.setPosition(o.n.x + 10, o.n.y - 14 + bob);
+      o.label.setPosition(o.n.x + 10, o.n.y - 9 + bob * 0.5);
     }
     if (isEasterEgg2()) this.updateBullets(dt);
 
@@ -345,7 +355,8 @@ export class WorldScene extends Phaser.Scene {
     if (near !== this.nearCache) {
       this.nearCache = near;
       const el = $('interact-prompt');
-      if (near) { el.textContent = '[ E ] Interact with ' + near.label; el.style.opacity = '1'; } else el.style.opacity = '0';
+      if (near) $('interact-text').textContent = 'Open ' + near.label;
+      el.classList.toggle('show', !!near);
     }
   }
 }

@@ -14,20 +14,22 @@ const flow = {};          // filled by main.js: { startRun, resumeRun, exitToMen
 export const bindFlow = f => Object.assign(flow, f);
 
 const DIFF_LABELS = {
-  easy: ['🟢  JUNIOR DEV', 'No timer · Hints shown · No XP penalty'],
-  medium: ['🟡  SENIOR DEV', '45s timer · No hints · -10 XP on wrong'],
-  hard: ['🔴  STAFF ENG', '25s timer · No hints · No briefs · -25 XP on wrong'],
-  expert: ['🟣  PRINCIPAL ENG', '15s timer · No hints · No briefs · -40 XP on wrong'],
-  insane: ['🔥  CTO MODE', '10s timer · No hints · No briefs · -60 XP on wrong'],
+  easy: ['Junior Dev', 'No timer · hints · no XP penalty'],
+  medium: ['Senior Dev', '45s timer · no hints · −10 XP per miss'],
+  hard: ['Staff Engineer', '25s timer · no briefs · −25 XP per miss'],
+  expert: ['Principal Engineer', '15s timer · no briefs · −40 XP per miss'],
+  insane: ['CTO Mode', '10s timer · no briefs · −60 XP per miss'],
 };
+const tc = s => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s;
 
 let pendingSlot = -1;
 let selectedSkin = 'hacker';
 
-export function showStart() { close('profile-screen'); open('startscreen'); }
+const resetAccent = () => $('gc').style.removeProperty('--accent');
+export function showStart() { resetAccent(); close('profile-screen'); open('startscreen'); }
 
 export function showProfiles() {
-  stopMusic();
+  stopMusic(); resetAccent();
   close('startscreen');
   renderSlots();
   open('profile-screen');
@@ -41,21 +43,21 @@ function renderSlots() {
     const div = document.createElement('div');
     div.className = 'save-slot' + (s ? '' : ' empty') + (state.profile?.slot === i ? ' active' : '');
     if (s) {
-      const dc = DIFFICULTY[s.difficulty || 'easy']?.color || '#00e5a0';
+      const diff = DIFFICULTY[s.difficulty || 'easy'] || DIFFICULTY.easy;
       const skin = getSkinDef(s.skin || 'hacker');
       div.innerHTML = `
         <div class="slot-info">
-          <div class="slot-name">${escHtml(s.name)} <span style="font-family:'Share Tech Mono',monospace;font-size:9px;color:#00e5a060;">[${skin.name}]</span>
-            <span class="slot-badge" style="background:${dc}20;color:${dc};border:1px solid ${dc}40">${escHtml((s.difficulty || 'easy').toUpperCase())}</span></div>
-          <div class="slot-detail">⚡ ${s.xp} XP &nbsp;·&nbsp; LVL ${(s.currentLevelIndex || 0) + 1}/${LEVELS.length} &nbsp;·&nbsp; 🏆 Best: ${s.bestXP || 0} XP<br>Last played: ${escHtml(s.lastPlayed || 'Never')}</div>
+          <div class="slot-name">${escHtml(s.name)}
+            <span class="chip" style="color:${diff.color};border-color:${diff.color}44;background:${diff.color}14">${escHtml(tc(diff.name))}</span></div>
+          <div class="slot-detail">${s.xp} XP · Chapter ${(s.currentLevelIndex || 0) + 1}/${LEVELS.length} · Best ${s.bestXP || 0} · ${escHtml(s.lastPlayed || 'never')}</div>
         </div>
         <div class="slot-actions">
-          <button class="slot-btn load" data-action="load-profile" data-slot="${i}">▶ LOAD</button>
-          <button class="slot-btn del" data-action="delete-profile" data-slot="${i}">✕ DEL</button>
+          <button class="btn btn-ghost btn-sm" data-action="delete-profile" data-slot="${i}" title="Delete">Delete</button>
+          <button class="btn btn-primary btn-sm" data-action="load-profile" data-slot="${i}">Play</button>
         </div>`;
-      div.prepend(skinPreview(skin, 32, 38, 4));
+      div.prepend(skinPreview(skin, 38, 38, 0));
     } else {
-      div.innerHTML = `<div class="slot-icon">＋</div><div class="slot-info"><div class="slot-name" style="color:#555">EMPTY SLOT ${i + 1}</div><div class="slot-detail" style="color:#333;">No save data</div></div>`;
+      div.innerHTML = `<div class="slot-icon">+</div><div class="slot-info"><div class="slot-name">Empty slot ${i + 1}</div><div class="slot-detail">Click to create a profile</div></div>`;
       div.onclick = () => { pendingSlot = i; askName(); };
     }
     list.appendChild(div);
@@ -67,10 +69,9 @@ function deleteProfile(el) {
   const row = $('slot-list').children[slot];
   if (row.dataset.confirming !== '1') {
     row.dataset.confirming = '1';
-    row.innerHTML = `<div style="display:flex;align-items:center;gap:12px;width:100%;padding:2px 0;">
-      <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#ff4d6d;flex:1;">DELETE THIS SAVE?</span>
-      <button data-action="delete-profile" data-slot="${slot}" style="font-family:'Press Start 2P',monospace;font-size:7px;background:#ff4d6d20;border:1px solid #ff4d6d;color:#ff4d6d;padding:6px 12px;cursor:pointer;">YES DELETE</button>
-      <button data-action="render-slots" style="font-family:'Press Start 2P',monospace;font-size:7px;background:transparent;border:1px solid #ffffff20;color:#ffffff50;padding:6px 10px;cursor:pointer;">CANCEL</button></div>`;
+    row.innerHTML = `<div class="slot-confirm"><span>Delete this save? This can't be undone.</span>
+      <button class="btn btn-ghost btn-sm" data-action="render-slots">Cancel</button>
+      <button class="btn btn-danger btn-sm" data-action="delete-profile" data-slot="${slot}">Delete</button></div>`;
     return;
   }
   const saves = getSaves(); delete saves[slot]; writeSaves(saves);
@@ -128,13 +129,12 @@ function showSkinSelect() {
   for (const skin of SKINS) {
     const unlocked = isSkinUnlocked(skin);
     const card = document.createElement('div');
-    card.className = 'skin-card' + (skin.id === selectedSkin ? ' selected' : '');
-    card.style.opacity = unlocked ? '1' : '0.5';
+    card.className = 'skin-card' + (skin.id === selectedSkin ? ' selected' : '') + (unlocked ? '' : ' locked');
     card.innerHTML = `<span class="skin-check">✓</span><div class="skin-name">${skin.name}</div><div class="skin-desc">${skin.desc}</div>` +
-      (unlocked ? '' : `<div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:#ffb347;margin-top:2px;">${skin.xpCost} XP</div>`);
-    card.prepend(skinPreview(skin, 40, 48, 10, unlocked));
+      (unlocked ? '' : `<div class="skin-cost">Unlocks at ${skin.xpCost} best XP</div>`);
+    card.prepend(skinPreview(skin, 64, 64, 0, unlocked));
     card.onclick = () => {
-      if (!unlocked) { toast('🔒 Need ' + skin.xpCost + ' best XP'); return; }
+      if (!unlocked) { toast('Locked · need ' + skin.xpCost + ' best XP'); return; }
       selectedSkin = skin.id;
       grid.querySelectorAll('.skin-card').forEach(c => c.classList.remove('selected'));
       card.classList.add('selected');
@@ -160,26 +160,28 @@ function showDiffSelect(resumeSave) {
   for (const d of DIFF_CHAIN) {
     const ok = unlocked.includes(d);
     const [label, desc] = DIFF_LABELS[d];
-    const prev = DIFF_CHAIN[DIFF_CHAIN.indexOf(d) - 1];
+    const idx = DIFF_CHAIN.indexOf(d);
+    const prev = DIFF_CHAIN[idx - 1];
     const btn = document.createElement('button');
-    btn.className = 'diff-btn'; btn.id = 'diff-' + d;
+    btn.className = 'diff-btn' + (ok ? '' : ' locked'); btn.id = 'diff-' + d;
     btn.dataset.action = 'select-diff'; btn.dataset.diff = d;
-    btn.style.opacity = ok ? '1' : '0.35'; btn.style.cursor = ok ? 'pointer' : 'not-allowed';
-    btn.innerHTML = `<span class="diff-label">${label}</span><span class="diff-desc">${desc}</span>` +
-      (ok ? '' : `<span class="diff-lock" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:#ffffff30;display:block;margin-top:4px;">🔒 Beat ${DIFFICULTY[prev].name} first</span>`);
+    btn.style.setProperty('--dc', DIFFICULTY[d].color);
+    btn.innerHTML = `<span class="diff-swatch">${idx + 1}</span>` +
+      `<span class="diff-main"><span class="diff-label">${label}</span><span class="diff-desc">${desc}</span></span>` +
+      (ok ? '<span class="diff-arrow">→</span>' : `<span class="diff-lock">🔒 Beat ${tc(DIFFICULTY[prev].name)}</span>`);
     list.appendChild(btn);
   }
   const banner = $('resume-banner');
   if (resumeSave) {
-    $('resume-text').innerHTML = `Resuming <b>${escHtml(resumeSave.name)}</b><br>LVL ${resumeSave.currentLevelIndex + 1} · ⚡${resumeSave.xp} XP`;
-    banner.style.display = 'block';
+    $('resume-text').innerHTML = `<b>${escHtml(resumeSave.name)}</b> · Chapter ${resumeSave.currentLevelIndex + 1} · ${resumeSave.xp} XP`;
+    banner.style.display = 'flex';
   } else banner.style.display = 'none';
   open('diff-screen');
 }
 
 function selectDiff(el) {
   const d = el.dataset.diff;
-  if (!getUnlockedDiffs().includes(d)) { toast('🔒 Beat previous difficulty first'); return; }
+  if (!getUnlockedDiffs().includes(d)) { toast('Locked · beat the previous difficulty first'); return; }
   close('diff-screen');
   flow.startRun(d);
 }
@@ -188,10 +190,10 @@ function selectDiff(el) {
 export function syncSettingsUI() {
   document.querySelectorAll('.vol-slider').forEach(s => (s.value = audio.volume));
   document.querySelectorAll('.vol-pct').forEach(s => (s.textContent = Math.round(audio.volume * 100) + '%'));
-  $('menu-music-btn').textContent = audio.music ? 'ON' : 'OFF';
-  $('menu-sfx-btn').textContent = audio.sfx ? 'ON' : 'OFF';
-  $('music-btn').style.opacity = audio.music ? '1' : '0.4';
-  $('sound-btn').style.opacity = audio.sfx ? '1' : '0.4';
+  $('menu-music-btn').classList.toggle('on', audio.music);
+  $('menu-sfx-btn').classList.toggle('on', audio.sfx);
+  $('music-btn').classList.toggle('off', !audio.music);
+  $('sound-btn').classList.toggle('off', !audio.sfx);
 }
 
 function toggleMusic() {
@@ -234,6 +236,6 @@ export function initMenus() {
   input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') createProfile(); if (e.key === 'Escape') close('name-modal'); });
   input.addEventListener('input', () => ($('name-char-count').textContent = (12 - input.value.length) + ' left'));
   document.querySelectorAll('.vol-slider').forEach(s => s.addEventListener('input', () => { setVolume(s.value); syncSettingsUI(); }));
-  $('start-stats').textContent = `${LEVELS.length} Levels · ${Object.values(QUESTION_BANK).flat().length} Challenges`;
+  $('start-stats').textContent = `${LEVELS.length} chapters · ${Object.values(QUESTION_BANK).flat().length} incidents · 6 characters`;
   syncSettingsUI();
 }
