@@ -21,13 +21,17 @@ export function openBriefing(t) {
   if (terminalOpen() || briefOpen()) return;
   if (!t.brief || (!diff().briefs && !hasItem('brief_peek'))) { openTerminal(t); return; }
   pending = t;
-  $('brief-title').textContent = t.label.toUpperCase() + ' — CONCEPT BRIEF';
+  showBrief(t);
+  playSound('interact');
+}
+
+function showBrief(t) {
+  $('brief-title').textContent = t.label;
   $('brief-body').innerHTML =
     `<div class="brief-concept">${linkTerms(t.brief.concept)}</div>` +
     `<div class="brief-text">${linkTerms(t.brief.explain)}</div>` +
     (t.brief.tip ? `<div class="brief-tip">💡 ${linkTerms(t.brief.tip)}</div>` : '');
   open('brief-overlay');
-  playSound('interact');
 }
 
 function briefToQuestion() {
@@ -49,14 +53,15 @@ export function openTerminal(t) {
   active = { ...t, choices: shuffled(t.choices) };
   answered = false; lastOfLevel = false;
   const d = diff();
-  $('term-title').textContent = 'terminal — ' + t.label;
+  $('term-title').textContent = `ops@${(state.level?.name.split('—').pop().trim() || 'prod').toLowerCase().replace(/\s+/g, '-')}: ${t.label}`;
   $('term-body').innerHTML = active.lines.map(l => `<div class="term-line term-${l.t}">${linkTerms(l.v)}</div>`).join('') +
-    `<div class="term-q">&gt; ${linkTerms(active.q)}</div>`;
+    `<div class="term-q">${linkTerms(active.q)}</div>`;
   $('choices-wrap').innerHTML = active.choices.map((ch, i) =>
-    `<button class="tchoice" data-action="pick" data-i="${i}">${String.fromCharCode(65 + i)}. ${escHtml(ch.t)}</button>`).join('');
+    `<button class="tchoice" data-action="pick" data-i="${i}"><span class="key">${String.fromCharCode(65 + i)}</span><span>${escHtml(ch.t)}</span></button>`).join('');
   $('term-feedback').style.display = 'none';
+  $('term-feedback').className = 'term-feedback';
   $('close-btn').style.display = 'none';
-  $('review-brief-btn').style.display = active.brief && (d.reviewBtn || hasItem('brief_peek')) ? 'block' : 'none';
+  $('review-brief-btn').style.display = active.brief && (d.reviewBtn || hasItem('brief_peek')) ? 'inline-flex' : 'none';
   open('terminal-overlay');
   playSound('interact');
 
@@ -64,7 +69,7 @@ export function openTerminal(t) {
   let secs = hasItem('no_timer') ? 0 : d.timer;
   if (secs && hasItem('time_extend')) secs += 15;
   startTimer(secs);
-  $('freeze-btn').style.display = secs && hasItem('freeze_time') ? 'block' : 'none';
+  $('freeze-btn').style.display = secs && hasItem('freeze_time') ? 'inline-flex' : 'none';
 
   // Hint: strike out one wrong answer (only on difficulties with hints)
   if (d.hints && (hasItem('auto_hint') || hasItem('hint_reveal'))) {
@@ -73,7 +78,7 @@ export function openTerminal(t) {
     const btn = $('choices-wrap').children[idx];
     if (btn) {
       btn.disabled = true; btn.classList.add('eliminated-by-item');
-      btn.innerHTML = `<span style="margin-right:5px">💡</span><s>${escHtml(btn.textContent.trim())}</s><span style="float:right;font-size:9px;color:#ffb347;font-family:monospace"> HINT</span>`;
+      btn.innerHTML = `<span class="key">${String.fromCharCode(65 + idx)}</span><s>${escHtml(active.choices[idx].t)}</s><span class="tag">💡 Hint</span>`;
     }
     if (!hasItem('auto_hint')) consumeItem('hint_reveal');
   }
@@ -86,12 +91,12 @@ function startTimer(secs) {
   const wrap = $('timer-bar-wrap'), bar = $('timer-bar');
   wrap.classList.remove('frozen'); wrap.style.display = 'block';
   bar.style.transition = 'width .1s linear, background .3s';
-  bar.style.background = diff().color; bar.style.width = '100%';
+  bar.style.background = 'var(--accent)'; bar.style.width = '100%';
   timer.id = setInterval(() => {
     if (timer.frozen) return;
     timer.left -= 0.1;
     bar.style.width = Math.max(0, timer.left / timer.total * 100) + '%';
-    if (timer.left <= 10) bar.style.background = '#ff4d6d';
+    if (timer.left <= 10) bar.style.background = 'var(--danger)';
     if (timer.left <= 0) { stopTimer(); resolve(-1); }
   }, 100);
 }
@@ -106,7 +111,7 @@ function freezeTime() {
   timer.frozen = true; consumeItem('freeze_time');
   $('timer-bar-wrap').classList.add('frozen');
   $('freeze-btn').style.display = 'none';
-  playSound('freeze'); toast('❄ TIMER FROZEN');
+  playSound('freeze'); toast('❄ Timer frozen');
 }
 
 /** i = chosen index, or -1 for a timeout. */
@@ -121,9 +126,10 @@ function resolve(i) {
   stopTimer();
   $('freeze-btn').style.display = 'none';
   $('review-brief-btn').style.display = 'none';
-  $('close-btn').style.display = 'block';
+  $('close-btn').style.display = 'inline-flex';
   const fb = $('term-feedback');
-  fb.innerHTML = `<span class="${ok ? 'fb-ok' : 'fb-bad'}">${ok ? '✓ Correct! ' : i < 0 ? "⏱ Time's up! " : '✗ Wrong. '}${linkTerms(ok ? t.ok : t.bad)}</span>`;
+  fb.className = 'term-feedback ' + (ok ? 'ok' : 'bad');
+  fb.innerHTML = `<span class="${ok ? 'fb-ok' : 'fb-bad'}"><b>${ok ? 'Correct.' : i < 0 ? "Time's up." : 'Not quite.'}</b> ${linkTerms(ok ? t.ok : t.bad)}</span>`;
   fb.style.display = 'block';
   if (ok) onCorrect(t); else onWrong();
 }
@@ -144,7 +150,7 @@ function onCorrect(t) {
   lastOfLevel = state.level.terminals.every(x => state.answered.has(x.id));
   if (lastOfLevel) {
     $('term-feedback').insertAdjacentHTML('beforeend',
-      `<button id="next-chapter-btn" data-action="next-chapter">▶ NEXT CHAPTER &nbsp;<span style="font-size:7px;opacity:0.6">[ENTER]</span></button>`);
+      `<button id="next-chapter-btn" class="btn btn-primary" data-action="next-chapter">All incidents resolved · next chapter <span class="kbd kbd-sm kbd-on-primary">Enter</span></button>`);
   }
   saveGame();
 }
@@ -154,14 +160,14 @@ function onWrong() {
   shake('terminal-box');
   const pen = diff().penalty;
   if (pen > 0) {
-    if (hasItem('xp_insurance')) toast('🛡 INSURED — no XP lost');
-    else if (hasItem('second_chance')) { consumeItem('second_chance'); toast('🔄 SHIELDED!'); }
+    if (hasItem('xp_insurance')) toast('🛡 Insured · no XP lost');
+    else if (hasItem('second_chance')) { consumeItem('second_chance'); toast('🔄 Second chance used'); }
     else { addXP(-pen); toast('-' + pen + ' XP'); }
   }
-  if (hasItem('marathon') && state.streak > 0) { streakToast('🏃 MARATHON — streak kept', '#7dd3fc'); }
-  else if (hasItem('streak_save') && state.streak > 0) { consumeItem('streak_save'); streakToast('🔥 STREAK SAVED', '#ffb347'); }
+  if (hasItem('marathon') && state.streak > 0) { streakToast('Marathon · streak kept', '#7dd3fc'); }
+  else if (hasItem('streak_save') && state.streak > 0) { consumeItem('streak_save'); streakToast('Streak saved', '#f5a524'); }
   else {
-    if (state.streak >= 3) streakToast('💔 STREAK LOST', '#aaa');
+    if (state.streak >= 3) streakToast('Streak lost', '#8d90a0');
     state.streak = 0; state.multiplier = 1; bus.emit('streak');
   }
   saveGame();
@@ -170,9 +176,9 @@ function onWrong() {
 function bumpStreak() {
   state.streak++;
   const s = state.streak;
-  if (s === 3) { state.multiplier = 1.5; streakToast('🔥 3 STREAK  x1.5 XP!', '#ff9500'); playSound('streak'); }
-  else if (s === 5) { state.multiplier = 2; streakToast('⚡ 5 STREAK  x2 XP!!', '#ff4d6d'); playSound('streak'); }
-  else if (s >= 8) { state.multiplier = 3; streakToast(`💀 ${s} STREAK  x3 XP!!!`, '#e879f9'); }
+  if (s === 3) { state.multiplier = 1.5; streakToast('🔥 3 in a row · ×1.5 XP', '#f5a524'); playSound('streak'); }
+  else if (s === 5) { state.multiplier = 2; streakToast('⚡ 5 in a row · ×2 XP', '#f2555a'); playSound('streak'); }
+  else if (s >= 8) { state.multiplier = 3; streakToast(`🚀 ${s} in a row · ×3 XP`, '#e879f9'); }
   bus.emit('streak');
 }
 
@@ -190,10 +196,7 @@ function reviewBrief() {
   const t = active; stopTimer();
   close('terminal-overlay'); active = null;
   pending = t;
-  $('brief-title').textContent = t.label.toUpperCase() + ' — CONCEPT BRIEF';
-  $('brief-body').innerHTML = `<div class="brief-concept">${linkTerms(t.brief.concept)}</div><div class="brief-text">${linkTerms(t.brief.explain)}</div>` +
-    (t.brief.tip ? `<div class="brief-tip">💡 ${linkTerms(t.brief.tip)}</div>` : '');
-  open('brief-overlay');
+  showBrief(t);
 }
 
 /** Keyboard handling while the brief or terminal is up. Returns true if consumed. */

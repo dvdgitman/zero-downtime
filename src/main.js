@@ -38,7 +38,7 @@ async function boot() {
   rescale();
   // Phaser text needs the web fonts loaded before it renders; don't wait forever offline.
   await Promise.race([
-    Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('10px "Share Tech Mono"')]),
+    Promise.all([document.fonts.load('600 8px Inter'), document.fonts.load('700 8px Inter'), document.fonts.load('10px "JetBrains Mono"')]),
     new Promise(r => setTimeout(r, 2500)),
   ]).catch(() => {});
 
@@ -49,7 +49,7 @@ async function boot() {
     parent: 'phaser-root',
     width: WORLD_W * RES,
     height: WORLD_H * RES,
-    backgroundColor: '#07101a',
+    backgroundColor: '#0a0c11',
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / RES },
     physics: { default: 'arcade', arcade: { debug: false } },
     input: { keyboard: false },
