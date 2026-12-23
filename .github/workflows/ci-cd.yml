@@ -1,5 +1,9 @@
 name: 🚀 Zero Downtime — Build & Deploy
 
+# Builds on GitHub's free hosted runner and pushes to Docker Hub.
+# Nothing here connects to the QNAP: Watchtower there polls Docker Hub every
+# 5 minutes and swaps the `zerodowntime` container when `:latest` changes.
+
 on:
   push:
     branches: [main]
@@ -13,36 +17,55 @@ on:
       - 'vite.config.js'
       - 'nginx.conf'
       - 'Dockerfile'
-      - 'docker-compose.yml'
+      - '.github/workflows/ci-cd.yml'
   workflow_dispatch:
 
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
-  build-and-deploy:
-    runs-on: self-hosted
+  build-and-push:
+    runs-on: ubuntu-latest
 
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
 
+      - name: 🟢 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Fail fast with readable logs before touching Docker Hub.
+      - name: 🔍 Validate data + build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+
       - name: 🏷️ Set version
         id: version
         run: |
-          TAG="2.0.${{ github.run_number }}"
-          SHA=$(git rev-parse --short HEAD)
-          echo "TAG=$TAG" >> $GITHUB_OUTPUT
-          echo "SHA=$SHA" >> $GITHUB_OUTPUT
-          echo "Building version $TAG ($SHA)"
+          echo "TAG=2.0.${{ github.run_number }}" >> $GITHUB_OUTPUT
+          echo "SHA=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
 
-      # The image build runs `npm run check` (data validation) and `vite build`;
-      # either failing stops the deploy before anything is replaced.
+      - name: 🔐 Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: 💾 Remember current image for rollback
+      - name: 💾 Keep current :latest as :previous (for manual rollback)
         run: |
-          # v1 tagged the NEW build as :previous, so rollback redeployed the same image.
-          CUR=$(docker inspect --format '{{.Image}}' zerodowntime 2>/dev/null || true)
-          if [ -n "$CUR" ]; then docker tag "$CUR" ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:previous; echo "previous = $CUR"; fi
+          IMG=${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime
+          if docker pull -q $IMG:latest; then
+            docker tag $IMG:latest $IMG:previous
+            docker push -q $IMG:previous
+          fi
 
-      - name: 🐳 Build Docker image
+      - name: 🐳 Build image
         run: |
           docker build \
             --label "version=${{ steps.version.outputs.TAG }}" \
@@ -52,49 +75,21 @@ jobs:
             -t ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:latest \
             .
 
-      - name: 🔐 Login to Docker Hub
-        run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+      # Test before pushing, so a broken image never reaches :latest (and the QNAP).
+      - name: 🧪 Smoke test
+        run: |
+          docker run -d --name smoke -p 8080:80 ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:latest
+          sleep 2
+          curl -fs http://localhost:8080/ | grep -q "ZERO DOWNTIME"
+          echo "✅ image serves the game"
 
       - name: 📤 Push image
         run: |
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:${{ steps.version.outputs.TAG }}
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:previous || true
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:latest
 
-      - name: 🔄 Deploy on QNAP
-        run: |
-          docker ps -q --filter "publish=32712" | xargs -r docker stop
-          docker ps -aq --filter "publish=32712" | xargs -r docker rm
-          docker stop zerodowntime || true
-          docker rm zerodowntime || true
-          docker run -d \
-            --name zerodowntime \
-            --restart unless-stopped \
-            -p 32712:80 \
-            ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:latest
-
-      - name: 🏥 Health check
-        run: |
-          sleep 5
-          docker ps | grep zerodowntime || (echo "❌ Container not running" && exit 1)
-          # Make sure nginx actually serves the game, not just that the container is up.
-          docker exec zerodowntime wget -qO- http://127.0.0.1/ | grep -q "ZERO DOWNTIME" || (echo "❌ Game page not served" && exit 1)
-          echo "✅ Container is running and serving the game"
-
-      - name: 🔙 Rollback on failure
-        if: failure()
-        run: |
-          docker stop zerodowntime || true
-          docker rm zerodowntime || true
-          docker run -d \
-            --name zerodowntime \
-            --restart unless-stopped \
-            -p 32712:80 \
-            ${{ secrets.DOCKERHUB_USERNAME }}/zero-downtime:previous
-          echo "🔙 Rolled back to previous version"
-
-      - name: 🧹 Cleanup old images
-        run: docker image prune -f
-
       - name: ✅ Done
-        run: echo "Deployed v${{ steps.version.outputs.TAG }} (${{ steps.version.outputs.SHA }})"
+        run: |
+          echo "Pushed v${{ steps.version.outputs.TAG }} (${{ steps.version.outputs.SHA }})."
+          echo "Watchtower on the QNAP picks it up within ~5 minutes -> https://test.davidgman.com"
+          echo "Rollback: push :previous back to :latest."
