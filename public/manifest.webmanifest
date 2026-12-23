@@ -1,0 +1,11 @@
+{
+  "name": "Zero Downtime",
+  "short_name": "Zero Downtime",
+  "description": "A DevOps Learning RPG — 10 levels of real incidents",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#06080f",
+  "theme_color": "#00e5a0",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
