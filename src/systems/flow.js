@@ -97,7 +97,7 @@ function makeLevel(idx) {
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 function showGameChrome(on) {
-  const touch = 'ontouchstart' in window || innerWidth < 800;
+  const touch = document.documentElement.classList.contains('touch');
   setHidden('hud-overlay', !on); setHidden('sound-btn', !on); setHidden('music-panel', !on);
   setHidden('controls-hint', !on || touch);
   $('touch-controls').style.display = on && touch ? 'block' : 'none';

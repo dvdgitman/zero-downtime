@@ -170,3 +170,55 @@
 .tooltip { padding: 13px 16px; font-size: 14.5px; line-height: 1.55; width: 320px; }
 .brief-tip { display: flex; align-items: flex-start; gap: 8px; border-radius: 14px; }
 .brief-tip svg { width: 15px; height: 15px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── Full-window layout ──────────────────────────────────────────────
+   #game-scale / #gc take the window's shape (sizes set in main.js);
+   the 800×520 world is positioned inside them. */
+html, body { height: 100%; height: 100dvh; }
+#wrapper { align-items: flex-start; justify-content: flex-start; }
+#game-scale { transform-origin: 0 0; }
+#gc { width: 100%; height: 100%; border-radius: 0; box-shadow: none; background: #d9dde5; }
+#phaser-root { inset: auto; left: 0; top: 0; width: 800px; height: 520px; will-change: transform; }
+.modal { max-height: calc(100% - 24px); }
+.terminal { overflow: auto; }
+
+/* Notch / home-indicator safe areas (landscape iPhone) */
+.hud-card, .controls-hint { left: calc(8px + env(safe-area-inset-left)); }
+.hud-top-right, .control-bar { right: calc(8px + env(safe-area-inset-right)); }
+.hud-items { left: calc(10px + env(safe-area-inset-left)); }
+
+/* ── Touch devices ───────────────────────────────────────────────── */
+.touch .hud-card { top: max(8px, env(safe-area-inset-top)); }
+.touch .tooltip { pointer-events: none; }
+#dpad { left: calc(14px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 132px; height: 132px; }
+.dpad-btn {
+  width: 44px; height: 44px; border-radius: 50%; color: #1d1d1f;
+  background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,.45));
+  border: 1px solid rgba(255,255,255,.8); box-shadow: var(--shadow);
+  backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%);
+}
+.dpad-btn:active, .dpad-btn.pressed { background: rgba(10,132,255,.3); }
+#dpad-up { left: 44px; } #dpad-down { left: 44px; } #dpad-left { top: 44px; } #dpad-right { top: 44px; }
+#touch-interact {
+  right: calc(18px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 64px; height: 64px;
+  color: #fff; background: linear-gradient(180deg, #3d9bff, #0a7aff);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 22px -6px rgba(10,122,255,.6);
+}
+/* On phones the music bar would sit under the E button: lift it to the top row. */
+.touch .control-bar { top: max(8px, env(safe-area-inset-top)); bottom: auto; right: calc(56px + env(safe-area-inset-right)); }
+.touch .stepper { display: none; }
+
+/* Portrait phones: HUD stacks at the top, world scrolls sideways, UI reflows */
+.portrait .hud-top-center { top: calc(56px + env(safe-area-inset-top)); }
+.portrait .hud-items { top: calc(100px + env(safe-area-inset-top)); }
+.portrait .dialogue { width: calc(100% - 24px); bottom: 170px; }
+.portrait .prompt { bottom: 180px; }
+.portrait .modal, .portrait .terminal, .portrait .modal-sm, .portrait #brief-box { width: calc(100% - 24px); }
+.portrait .screen-inner, .portrait .screen-inner.narrow { width: calc(100% - 28px); padding-top: calc(24px + env(safe-area-inset-top)); }
+.portrait .grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.portrait .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.portrait .hero-title { font-size: 42px; }
+.portrait .hero-sub { max-width: 320px; }
+.portrait .stat-row { flex-wrap: wrap; }
+.portrait .screen-head { flex-wrap: wrap; }
+#phaser-root { transform-origin: 0 0; }
