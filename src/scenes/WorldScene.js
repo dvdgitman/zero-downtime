@@ -9,7 +9,7 @@ import { openDialogue } from '../ui/screens.js';
 import { playSound } from '../systems/audio.js';
 import {
   TEX_SCALE, CHAR_TOP, NPC_FRAMES, TERM_TEX,
-  bakeShared, bakeLevel, bakePlayer, bakeNPC, bakeTerminal,
+  bakeShared, bakeLevel, bakePlayer, bakeNPC, bakeTerminal, bakeEquipment,
 } from '../art/bake.js';
 
 export const WORLD_W = 800, WORLD_H = 520;
@@ -93,7 +93,7 @@ export class WorldScene extends Phaser.Scene {
     const solid = (x, y, w, h) => this.solids.add(this.add.zone(x + w / 2, y + h / 2, w, h));
     level.walls.forEach(w => solid(w.x, w.y, w.w, w.h));
     level.propColliders.forEach(p => solid(p.x, p.y, p.w, p.h));
-    level.terminals.forEach(t => solid(t.x - 4, t.y - 4, 28, 28));
+    level.terminals.forEach(t => { if (!t.kind) solid(t.x - 4, t.y - 4, 28, 28); });   // desks/racks already collide
     level.npcs.forEach(n => solid(n.x - 2, n.y + 8, 18, 20));
     this.collider = this.physics.add.collider(this.body, this.solids);
 
@@ -154,7 +154,9 @@ export class WorldScene extends Phaser.Scene {
     const ac = lv.accentColor;
     for (const { t, box, bars, label } of this.terms) {
       const done = state.answered.has(t.id);
-      box.setTexture(done ? bakeTerminal(this, ac, '#0c1a16') : bakeTerminal(this, '#f2555a', '#1c0f13'));
+      box.setTexture(t.kind ? bakeEquipment(this, t.kind, done ? ac : '#f2555a')
+        : done ? bakeTerminal(this, ac, '#0c1a16') : bakeTerminal(this, '#f2555a', '#1c0f13'));
+      bars.setVisible(!t.kind || (t.kind === 'desk' && !done));
       bars.setTint(hexInt(done ? ac : '#ff8a8d'));
       label.setTexture(done ? 'badge-ok' : 'badge-alert').setTint(hexInt(done ? ac : '#f5a524'));
     }
@@ -199,7 +201,7 @@ export class WorldScene extends Phaser.Scene {
     if (!state.running || anyBlocking()) return;
     const gx = p.worldX, gy = p.worldY;
     const t = state.level.terminals.find(t => !state.answered.has(t.id) && gx >= t.x - 6 && gx <= t.x + 30 && gy >= t.y - 6 && gy <= t.y + 26);
-    this.clickTarget = t ? { x: t.x - P_W / 2 + 12, y: t.y + 20, terminal: t } : { x: gx - P_W / 2, y: gy - P_H / 2 };
+    this.clickTarget = t ? { ...(t.approach || { x: t.x - P_W / 2 + 12, y: t.y + 20 }), terminal: t } : { x: gx - P_W / 2, y: gy - P_H / 2 };
     this.clickTarget.best = Infinity; this.clickTarget.stuckMs = 0;
     $('gc').focus();
   }

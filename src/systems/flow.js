@@ -6,6 +6,7 @@ import { LEVELS } from '../data/levels.js';
 import { QUESTION_BANK } from '../data/questions.js';
 import { DIFF_CHAIN } from '../data/difficulty.js';
 import { $, close, setHidden } from '../ui/dom.js';
+import { OFFICE_TEMPLATE, mirrorLayout, collidersOf, racksOf, incidentAnchors } from '../art/office.js';
 import { resetTerminalUI } from '../ui/terminal.js';
 import { showLevelClear, maybeRandomEvent, openShop, showWin, hideDialogue } from '../ui/screens.js';
 import { showStart, showProfiles } from '../ui/menus.js';
@@ -61,10 +62,36 @@ function placeTerminals(layout, n) {
   return placed.map(p => p.pos);
 }
 
+/** Broken equipment for this chapter: mostly desk PCs, at most one server rack, spread out. */
+function pickAnchors(anchors, n) {
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const desks = shuffle(anchors.filter(a => a.kind === 'desk'));
+  const racks = shuffle(anchors.filter(a => a.kind === 'rack'));
+  const pool = Math.random() < 0.6 && racks.length ? [racks[0], ...desks] : desks;
+  const out = [];
+  for (const a of pool) {
+    if (out.length >= n) break;
+    if (out.some(o => Math.abs(o.x - a.x) < 40 && Math.abs(o.y - a.y) < 30)) continue;   // no two side by side
+    out.push(a);
+  }
+  for (const a of pool) if (out.length < n && !out.includes(a)) out.push(a);
+  return out;
+}
+
 function makeLevel(idx) {
-  const layout = LEVELS[idx];
+  const base = LEVELS[idx];
+  const office = base.id % 2 === 0 ? mirrorLayout(OFFICE_TEMPLATE) : OFFICE_TEMPLATE;
+  const onEdge = w => w.x <= 0 || w.y <= 0 || w.x + w.w >= 800 || w.y + w.h >= 520;
+  const layout = {
+    ...base, office,
+    walls: base.walls.filter(onEdge),
+    props: { racks: racksOf(office), desks: [], cable: false },
+    propColliders: collidersOf(office),
+    npcs: base.npcs.map((n, i) => ({ ...n, ...office.npcSlots[i % office.npcSlots.length] })),
+    playerStart: office.playerStart,
+  };
   const qs = pickQuestions(layout.id);
-  const spots = placeTerminals(layout, qs.length);
+  const spots = pickAnchors(incidentAnchors(office), qs.length);
   return { ...layout, terminals: qs.map((q, i) => ({ ...q, id: `L${layout.id}_${i}`, ...spots[i] })) };
 }
 
