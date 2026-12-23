@@ -384,7 +384,7 @@ const DRAW = {
 export function drawOffice(floorCtx, roomCtx, L, level) {
   const ac = level.accentColor; const r = rnd(level.id * 131 + 17);
   const f = floorCtx;
-  f.fillStyle = '#23262d'; f.fillRect(0, 0, W, H);
+  f.fillStyle = '#d9dde5'; f.fillRect(0, 0, W, H);
   for (const z of L.zones) zone(f, z, ac, r);
   for (const it of L.items) if (FLOOR_ONLY.has(it.t)) DRAW[it.t](f, it, ac);
   // Daylight from the windows + ceiling lights

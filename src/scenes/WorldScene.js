@@ -7,6 +7,7 @@ import { anyBlocking, $ } from '../ui/dom.js';
 import { openBriefing } from '../ui/terminal.js';
 import { openDialogue } from '../ui/screens.js';
 import { playSound } from '../systems/audio.js';
+import { makeGrid, findPath } from '../systems/path.js';
 import {
   TEX_SCALE, CHAR_TOP, NPC_FRAMES, TERM_TEX,
   bakeShared, bakeLevel, bakePlayer, bakeNPC, bakeTerminal, bakeEquipment,
@@ -23,7 +24,7 @@ export class WorldScene extends Phaser.Scene {
 
   create() {
     const zoom = this.scale.width / WORLD_W;
-    this.cameras.main.setZoom(zoom).centerOn(WORLD_W / 2, WORLD_H / 2).setBackgroundColor('#0a0c11');
+    this.cameras.main.setZoom(zoom).centerOn(WORLD_W / 2, WORLD_H / 2).setBackgroundColor('#dfe3ea');
     bakeShared(this);
     this.physics.world.setBounds(BOUNDS.x, BOUNDS.y, BOUNDS.r - BOUNDS.x, BOUNDS.b - BOUNDS.y);
 
@@ -90,12 +91,14 @@ export class WorldScene extends Phaser.Scene {
     add(this.add.image(0, 0, keys.room).setOrigin(0).setScale(1 / TEX_SCALE).setDepth(2));
 
     this.solids = this.physics.add.staticGroup();
-    const solid = (x, y, w, h) => this.solids.add(this.add.zone(x + w / 2, y + h / 2, w, h));
+    const rects = [];
+    const solid = (x, y, w, h) => { rects.push({ x, y, w, h }); this.solids.add(this.add.zone(x + w / 2, y + h / 2, w, h)); };
     level.walls.forEach(w => solid(w.x, w.y, w.w, w.h));
     level.propColliders.forEach(p => solid(p.x, p.y, p.w, p.h));
     level.terminals.forEach(t => { if (!t.kind) solid(t.x - 4, t.y - 4, 28, 28); });   // desks/racks already collide
     level.npcs.forEach(n => solid(n.x - 2, n.y + 8, 18, 20));
     this.collider = this.physics.add.collider(this.body, this.solids);
+    this.grid = makeGrid(rects, BOUNDS, P_W, P_H);
 
     // Terminals
     this.terms = level.terminals.map(t => {
@@ -201,8 +204,10 @@ export class WorldScene extends Phaser.Scene {
     if (!state.running || anyBlocking()) return;
     const gx = p.worldX, gy = p.worldY;
     const t = state.level.terminals.find(t => !state.answered.has(t.id) && gx >= t.x - 6 && gx <= t.x + 30 && gy >= t.y - 6 && gy <= t.y + 26);
-    this.clickTarget = t ? { ...(t.approach || { x: t.x - P_W / 2 + 12, y: t.y + 20 }), terminal: t } : { x: gx - P_W / 2, y: gy - P_H / 2 };
-    this.clickTarget.best = Infinity; this.clickTarget.stuckMs = 0;
+    const goal = t ? (t.approach || { x: t.x - P_W / 2 + 12, y: t.y + 20 }) : { x: gx - P_W / 2, y: gy - P_H / 2 };
+    const p0 = this.playerTopLeft();
+    const path = this.grid && findPath(this.grid, p0.x, p0.y, goal.x, goal.y);
+    this.clickTarget = { ...goal, terminal: t, path: path || [goal], best: Infinity, stuckMs: 0 };
     $('gc').focus();
   }
 
@@ -321,8 +326,11 @@ export class WorldScene extends Phaser.Scene {
       if (anyDirHeld()) this.clickTarget = null;
       else if (this.clickTarget) {
         const ct = this.clickTarget; const p = this.playerTopLeft();
-        const dx = ct.x - p.x, dy = ct.y - p.y; const dist = Math.hypot(dx, dy);
-        if (dist > (ct.terminal ? 28 : 4)) {
+        let wp = ct.path[0];
+        while (ct.path.length > 1 && Math.hypot(wp.x - p.x, wp.y - p.y) < 3) { ct.path.shift(); wp = ct.path[0]; ct.best = Infinity; }
+        const last = ct.path.length === 1;
+        const dx = wp.x - p.x, dy = wp.y - p.y; const dist = Math.hypot(dx, dy);
+        if (dist > (last ? (ct.terminal ? 4 : 3) : 0)) {
           vx = dx / dist * pxs; vy = dy / dist * pxs;
           this.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
           // Give up if a wall keeps us from getting closer (v1 walked into walls forever).

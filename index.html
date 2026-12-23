@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zero Downtime">
 <meta name="application-name" content="Zero Downtime">
-<meta name="theme-color" content="#07080b">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#e6e9f2">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -124,6 +124,7 @@
       <div class="term-feedback" id="term-feedback"></div>
       <div class="term-actions">
         <button id="review-brief-btn" class="btn btn-ghost btn-sm" data-action="review-brief">Review brief</button>
+        <button id="hint-btn" class="btn btn-secondary btn-sm hint-btn" data-action="use-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Use a hint <span class="kbd kbd-sm">H</span><span class="hint-count" id="hint-count">1</span></button>
         <button id="freeze-btn" class="btn btn-ghost btn-sm" data-action="freeze-time">❄ Freeze timer</button>
         <button id="close-btn" class="btn btn-secondary btn-sm" data-action="close-terminal">Close <span class="kbd kbd-sm">Esc</span></button>
       </div>
@@ -206,7 +207,6 @@
   <!-- ── Start ───────────────────────────────────────────────────────── -->
   <div id="startscreen" class="overlay screen hero">
     <div class="hero-inner">
-      <div class="status-badge"><span class="dot dot-live"></span>All systems operational</div>
       <h1 class="hero-title">Zero Downtime</h1>
       <p class="hero-sub">A DevOps RPG. Walk the data center, resolve real incidents, keep prod alive.</p>
       <div class="hero-actions"><button class="btn btn-primary btn-lg" data-action="press-start">Start playing</button></div>

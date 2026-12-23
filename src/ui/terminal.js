@@ -30,7 +30,7 @@ function showBrief(t) {
   $('brief-body').innerHTML =
     `<div class="brief-concept">${linkTerms(t.brief.concept)}</div>` +
     `<div class="brief-text">${linkTerms(t.brief.explain)}</div>` +
-    (t.brief.tip ? `<div class="brief-tip">💡 ${linkTerms(t.brief.tip)}</div>` : '');
+    (t.brief.tip ? `<div class="brief-tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>${linkTerms(t.brief.tip)}</span></div>` : '');
   open('brief-overlay');
 }
 
@@ -71,17 +71,33 @@ export function openTerminal(t) {
   startTimer(secs);
   $('freeze-btn').style.display = secs && hasItem('freeze_time') ? 'inline-flex' : 'none';
 
-  // Hint: strike out one wrong answer (only on difficulties with hints)
-  if (d.hints && (hasItem('auto_hint') || hasItem('hint_reveal'))) {
-    const wrong = active.choices.map((c, i) => (c.c ? -1 : i)).filter(i => i >= 0);
-    const idx = wrong[Math.floor(Math.random() * wrong.length)];
-    const btn = $('choices-wrap').children[idx];
-    if (btn) {
-      btn.disabled = true; btn.classList.add('eliminated-by-item');
-      btn.innerHTML = `<span class="key">${String.fromCharCode(65 + idx)}</span><s>${escHtml(active.choices[idx].t)}</s><span class="tag">💡 Hint</span>`;
-    }
-    if (!hasItem('auto_hint')) consumeItem('hint_reveal');
-  }
+  // Hints (only on difficulties with hints): Auto Hint strikes one wrong answer
+  // straight away; Hint Reveal is a button the player chooses to press.
+  hintUsed = false;
+  if (d.hints && hasItem('auto_hint')) eliminateOne();
+  syncHintBtn();
+}
+
+let hintUsed = false;
+function syncHintBtn() {
+  const n = state.inventory.hint_reveal || 0;
+  const show = !!active && diff()?.hints && n > 0 && !hintUsed && !hasItem('auto_hint');
+  $('hint-btn').style.display = show ? 'inline-flex' : 'none';
+  $('hint-count').textContent = n;
+}
+function eliminateOne() {
+  const wrong = active.choices.map((c, i) => (c.c ? -1 : i))
+    .filter(i => i >= 0 && !$('choices-wrap').children[i]?.disabled);
+  if (!wrong.length) return;
+  const idx = wrong[Math.floor(Math.random() * wrong.length)];
+  const btn = $('choices-wrap').children[idx];
+  btn.disabled = true; btn.classList.add('eliminated-by-item');
+  btn.innerHTML = `<span class="key">${String.fromCharCode(65 + idx)}</span><s>${escHtml(active.choices[idx].t)}</s><span class="tag">Ruled out</span>`;
+  hintUsed = true;
+}
+function useHint() {
+  if (!active || hintUsed || !hasItem('hint_reveal')) return;
+  eliminateOne(); consumeItem('hint_reveal'); playSound('interact'); syncHintBtn();
 }
 
 function startTimer(secs) {
@@ -124,7 +140,7 @@ function resolve(i) {
     b.disabled = true;
   });
   stopTimer();
-  $('freeze-btn').style.display = 'none';
+  $('freeze-btn').style.display = 'none'; $('hint-btn').style.display = 'none';
   $('review-brief-btn').style.display = 'none';
   $('close-btn').style.display = 'inline-flex';
   const fb = $('term-feedback');
@@ -210,6 +226,7 @@ export function handleOverlayKey(e) {
   if (terminalOpen()) {
     if (k === 'Escape') { closeTerminal(); return true; }
     if (k === 'Enter' && answered) { closeTerminal(); return true; }
+    if (!answered && k.toLowerCase() === 'h') { useHint(); return true; }
     if (!answered) {
       const idx = { a: 0, b: 1, c: 2, d: 3, 1: 0, 2: 1, 3: 2, 4: 3 }[k.toLowerCase()];
       const btn = idx !== undefined && $('choices-wrap').children[idx];
@@ -234,6 +251,7 @@ export function initTerminal() {
     'next-chapter': closeTerminal,
     'review-brief': reviewBrief,
     'freeze-time': freezeTime,
+    'use-hint': useHint,
   });
   // Swipe left/right on touch to pick the first/last available answer (v1 feature).
   let sx = 0, sy = 0;
