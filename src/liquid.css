@@ -222,3 +222,52 @@ html, body { height: 100%; height: 100dvh; }
 .portrait .stat-row { flex-wrap: wrap; }
 .portrait .screen-head { flex-wrap: wrap; }
 #phaser-root { transform-origin: 0 0; }
+
+/* ── iPhone fixes ────────────────────────────────────────────────── */
+.overlay-open #touch-controls { visibility: hidden; }
+.overlay-open #touch-controls * { pointer-events: none; }
+.touch .hud-top-right { top: max(8px, env(safe-area-inset-top)); }
+.touch .hud-top-center { top: max(12px, env(safe-area-inset-top)); left: auto; right: calc(56px + env(safe-area-inset-right)); transform: none; }
+.touch.portrait .hud-top-center { top: calc(56px + env(safe-area-inset-top)); }
+/* No room for the music bar in the top row; the pause menu has the same controls. */
+.touch .control-bar { display: none; }
+/* Clear of the E button */
+.touch .save-indicator { bottom: calc(100px + env(safe-area-inset-bottom)); right: calc(22px + env(safe-area-inset-right)); }
+/* Keyboard shortcuts mean nothing here */
+.touch .btn .kbd, .touch .term-hint { display: none; }
+/* Text must stay readable even where Safari doesn't blur what's behind */
+.touch .modal { background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(246,247,251,.92)); }
+.touch #hud-overlay .glass, .touch .control-bar, .touch .prompt { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.76)); }
+/* On-screen keyboard: centre dialogs in the part that is still visible (--kb from main.js) */
+.modal-backdrop, .screen { padding-bottom: var(--kb, 0px); }
+.kb-open .modal { padding: 12px 16px; }
+.kb-open .modal-head { margin-bottom: 8px; }
+.kb-open .modal-head p, .kb-open #name-char-count { display: none; }
+.kb-open .modal-actions { margin-top: 10px; }
+.touch .skin-card.locked canvas { filter: grayscale(1); }
+
+/* Portrait layout: header + world + control deck (sizes from main.js) */
+.portrait #gc::before, .portrait #gc::after {
+  content: ''; position: absolute; left: 0; right: 0; z-index: 10; pointer-events: none;
+  background: linear-gradient(180deg, #f7f8fb, #e9edf5);
+}
+.portrait #gc::before { top: 0; height: var(--head); box-shadow: 0 1px 0 var(--hair), 0 6px 18px rgba(30,36,60,.12); }
+.portrait #gc::after { bottom: 0; height: var(--deck); border-radius: 24px 24px 0 0; box-shadow: 0 -1px 0 #fff, 0 -8px 24px rgba(30,36,60,.16); }
+.portrait .ui-overlay { z-index: 21; }
+.portrait .hud-card, .portrait .hud-top-right { top: calc(8px + var(--st)); }
+.touch.portrait #hud-overlay .hud-card, .touch.portrait #hud-overlay #chapter-pill { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.portrait .hud-id { width: 130px; }
+.touch.portrait .hud-top-center { top: calc(52px + var(--st)); left: 0; right: 0; transform: none; }
+.portrait #chapter-pill { justify-content: space-between; padding: 0 16px; }
+.portrait #chapter-pill .pill-sep { flex: 1; background: none; }
+.portrait .hud-items { top: calc(var(--head) + 6px); }
+.portrait .dialogue, .portrait .prompt { bottom: calc(var(--deck) + 10px); }
+.portrait .save-indicator { bottom: calc(var(--deck) - 24px); right: 18px; }
+/* Dialogs come up from the bottom, in thumb reach */
+.portrait .modal-backdrop { align-items: flex-end; padding-bottom: max(calc(12px + env(safe-area-inset-bottom)), calc(var(--kb, 0px) + 12px)); }
+.portrait .modal { max-height: calc(100% - 12px - var(--st)); }
+.portrait .modal-actions .btn { flex: 1; height: 40px; font-size: 13px; }
+.portrait .term-body { max-height: none; }
+.portrait .term-actions .btn { height: 34px; }
+.portrait .tchoice { padding: 11px 12px; }
+.portrait .toast { top: calc(var(--head) + 8px); }

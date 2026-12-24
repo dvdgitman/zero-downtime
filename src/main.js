@@ -22,8 +22,6 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
   };
 }
 
-// Render at 2× the logical size so text and sprites stay crisp when scaled up.
-const RES = 2;
 let game = null;
 
 // The UI box (#gc) always fills the window. It is laid out in "logical px"
@@ -32,33 +30,59 @@ let game = null;
 // keep the UI readable (k ≥ ~1) and scroll the world to follow the player.
 const view = { k: 1, lw: WORLD_W, lh: WORLD_H, scroll: false, ox: 0, oy: 0 };
 const isTouch = /[?&]touch\b/.test(location.search) || matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+// Render above the logical size so text and sprites stay crisp when scaled up
+// (phones zoom the world in further and have denser screens).
+const RES = isTouch ? 3 : 2;
+
+// Portrait phones: solid header (HUD) on top, control deck at the bottom, world between.
+const HEAD = 90, DECK = 164;   // logical px / real px, both without the safe areas
+const probe = document.createElement('div');
+probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+document.body.append(probe);
 
 function rescale() {
-  const vp = window.visualViewport;
-  const ww = vp ? vp.width : innerWidth, wh = vp ? vp.height : innerHeight;
+  // Measure the fixed wrapper, not visualViewport: on iOS the latter shrinks when
+  // the keyboard opens or the page is zoomed, which would relayout the whole game.
+  const { clientWidth: ww, clientHeight: wh } = $('wrapper');
+  if (!ww || !wh) return;
   const fit = Math.min(ww / WORLD_W, wh / WORLD_H);
-  // Touch: keep at least ~400 logical px on the short side so text stays readable.
-  const k = isTouch ? Math.max(fit, Math.min(ww, wh) / 400) : fit;
+  // Touch: keep at least ~340 logical px on the short side so text stays readable.
+  // Landscape also needs ~680 across, or the top bar's pieces collide.
+  const k = isTouch ? Math.max(fit, wh > ww ? ww / 340 : Math.min(wh / 340, ww / 680)) : fit;
   Object.assign(view, { k, lw: ww / k, lh: wh / k });
   view.scroll = isTouch || view.lw < WORLD_W - 1 || view.lh < WORLD_H - 1;
+  const safe = getComputedStyle(probe), st = parseFloat(safe.paddingTop) / k || 0, sb = parseFloat(safe.paddingBottom) || 0;
+  Object.assign(view, { head: HEAD + st, deck: (DECK + sb) / k });
+  for (const [name, v] of [['--st', st], ['--head', view.head], ['--deck', view.deck]]) $('gc').style.setProperty(name, `${v}px`);
   const gs = $('game-scale');
   gs.style.width = `${view.lw}px`; gs.style.height = `${view.lh}px`;
   gs.style.transform = `scale(${k})`;
   document.documentElement.classList.toggle('touch', isTouch);
   document.documentElement.classList.toggle('portrait', isTouch && wh > ww);
   placeWorld(true);
+  fitKeyboard();
+}
+
+/** On-screen keyboard: keep the layout, just tell the overlays how much is covered. */
+function fitKeyboard() {
+  const vp = window.visualViewport; if (!vp) return;
+  const covered = $('wrapper').clientHeight - vp.height * vp.scale;
+  const up = isTouch && covered > 80;   // less than that is only Safari's toolbar
+  document.documentElement.classList.toggle('kb-open', up);
+  $('gc').style.setProperty('--kb', `${up ? covered / view.k : 0}px`);
+  if (scrollX || scrollY) scrollTo(0, 0);   // iOS leaves the page shifted after focusing an input
 }
 
 /** Centre the world, or keep the player in view when it doesn't fit.
- *  Portrait phones also zoom the world in to fill the band between the HUD
- *  (top) and the touch controls (bottom). */
+ *  Portrait phones also zoom the world in to fill the band between the
+ *  header and the control deck. */
 const CONTENT = { x0: 26, x1: 774, y0: 26, y1: 466 };   // the office, without the empty margin
 function placeWorld(force) {
   const portrait = document.documentElement.classList.contains('portrait');
   let ox = (view.lw - WORLD_W) / 2, oy = (view.lh - WORLD_H) / 2, z = 1;
   if (view.scroll || portrait) {
-    const top = portrait ? 96 : 0, bot = portrait ? view.lh - 190 : view.lh;
-    z = portrait ? Math.max(1, Math.min(1.6, (bot - top) / (CONTENT.y1 - CONTENT.y0))) : 1;
+    const top = portrait ? view.head : 0, bot = portrait ? view.lh - view.deck : view.lh;
+    z = portrait ? Math.max(1.15, Math.min(1.6, (bot - top) / (CONTENT.y1 - CONTENT.y0))) : 1;
     const sc = window.__zd?.scene;
     const p = sc?.body && state.running ? { x: sc.body.x, y: sc.body.y } : { x: WORLD_W / 2, y: WORLD_H / 2 };
     const axis = (start, avail, c0, c1, pos) => {
@@ -77,7 +101,9 @@ function placeWorld(force) {
 }
 (function follow() { if (view.scroll) placeWorld(false); requestAnimationFrame(follow); })();
 window.addEventListener('resize', rescale);
-window.visualViewport?.addEventListener('resize', rescale);
+new ResizeObserver(rescale).observe($('wrapper'));   // Safari's toolbar sliding in/out, rotation
+window.visualViewport?.addEventListener('resize', fitKeyboard);
+document.addEventListener('gesturestart', e => e.preventDefault());   // iOS ignores user-scalable=no
 document.addEventListener('fullscreenchange', rescale);
 
 async function boot() {
