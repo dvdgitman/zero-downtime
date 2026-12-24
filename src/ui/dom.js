@@ -6,8 +6,10 @@ export const $ = id => document.getElementById(id);
 const BLOCKING = ['brief-overlay', 'terminal-overlay', 'levelclear', 'shop-screen', 'event-overlay',
   'winscreen', 'confirm-exit', 'diff-screen', 'startscreen', 'skin-screen', 'profile-screen', 'name-modal'];
 
-export function open(id, display = 'flex') { const e = $(id); if (e) e.style.display = display; }
-export function close(id) { const e = $(id); if (e) e.style.display = 'none'; }
+// Lets CSS hide the touch controls, which sit above #gc, while a dialog is up.
+const syncBlocking = () => document.documentElement.classList.toggle('overlay-open', anyBlocking());
+export function open(id, display = 'flex') { const e = $(id); if (e) { e.style.display = display; syncBlocking(); } }
+export function close(id) { const e = $(id); if (e) { e.style.display = 'none'; syncBlocking(); } }
 export function isOpen(id) {
   const e = $(id); if (!e) return false;
   // Inline style wins (we always open/close via inline style); fall back to CSS default.
@@ -63,7 +65,8 @@ export function skinPreview(skin, w, h, cy, unlocked = true, accent = '#3ee0a6')
   cv.style.cssText = `width:${w}px;height:${h}px;flex-shrink:0;`;
   const c = cv.getContext('2d'); c.scale(S, S);
   const bg = c.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#1b1f29'); bg.addColorStop(1, '#111319');
+  const light = document.documentElement.classList.contains('touch');
+  bg.addColorStop(0, light ? '#e3efff' : '#1b1f29'); bg.addColorStop(1, light ? '#b9d5fb' : '#111319');
   c.fillStyle = bg; c.fillRect(0, 0, w, h);
   const glow = c.createRadialGradient(w / 2, h * 0.62, 0, w / 2, h * 0.62, w * 0.6);
   glow.addColorStop(0, accent + '33'); glow.addColorStop(1, accent + '00');
@@ -75,8 +78,8 @@ export function skinPreview(skin, w, h, cy, unlocked = true, accent = '#3ee0a6')
   skin.draw(c, 0, -32, 0, 0, unlocked ? accent : '#5c6070');
   c.restore();
   if (!unlocked) {
-    c.fillStyle = 'rgba(10,12,16,.55)'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#c9ccd6'; c.strokeStyle = '#c9ccd6'; c.lineWidth = 1.4;
+    c.fillStyle = light ? 'rgba(236,239,246,.6)' : 'rgba(10,12,16,.55)'; c.fillRect(0, 0, w, h);
+    c.fillStyle = c.strokeStyle = light ? '#4a4d57' : '#c9ccd6'; c.lineWidth = 1.4;
     const lx = w / 2, ly = h / 2;
     c.beginPath(); c.roundRect(lx - 5, ly - 1, 10, 8, 2); c.fill();
     c.beginPath(); c.arc(lx, ly - 1, 3.3, Math.PI, 0); c.stroke();
